@@ -1,0 +1,3245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3efe6">
+<script src="config.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Green Earth">
+<title>Green Earth — report pollution, organise cleanups</title>
+<meta name="description" content="Green Earth is a community map for reporting polluted places, organising cleanups and checking that an area really was cleaned.">
+<style>
+/* Green Earth — paper-and-ink look.
+   Variable names are kept from the first version so the scripts keep working;
+   --mint is now the forest-green accent. */
+:root{
+  color-scheme:light;
+  --bg:#f3efe6; --bg2:#ebe6d8; --panel:#fbf9f3; --panel2:#efeadd;
+  --line:#ddd6c4; --line2:#c6bda6;
+  --txt:#1d2620; --muted:#5b655d; --dim:#7b847b;
+  --mint:#2e5e3e; --mint2:#244b31; --mintdim:#dfe8da;
+  --amber:#b9811c; --red:#b5472a; --blue:#2f6f93;
+  --shadow:0 1px 2px rgba(40,34,16,.08), 0 8px 24px rgba(40,34,16,.08);
+  --r:6px; --r2:8px;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--txt); font-family:var(--sans); font-size:15px; line-height:1.5;
+  min-height:100vh; -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+img{max-width:100%;display:block}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:16px;color:var(--txt)}
+a{color:var(--mint);text-decoration:underline;text-underline-offset:2px}
+::selection{background:#cfdcc6;color:var(--txt)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.credit{position:fixed;top:0;left:0;right:0;height:24px;z-index:10000;background:var(--bg2);border-bottom:1px solid var(--line);padding:0 14px;font-size:12.5px;line-height:23px;color:var(--muted);text-align:left;pointer-events:none}
+body{padding-top:24px}
+.hidden{display:none!important}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.ico{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ico svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- buttons / inputs ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:var(--r);
+  padding:10px 16px;font-weight:600;font-size:14px;border:1px solid transparent;transition:background .12s,border-color .12s;white-space:nowrap}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--mint);color:#fff}
+.btn-primary:hover{background:var(--mint2)}
+.btn-ghost{background:transparent;border-color:var(--line2);color:var(--txt)}
+.btn-ghost:hover{background:var(--panel2);border-color:#a89f88}
+.btn-danger{background:transparent;border-color:#d8a595;color:#9a3a20}
+.btn-danger:hover{background:#f6e4dc}
+.btn-quiet{color:var(--muted);padding:8px 10px}
+.btn-quiet:hover{color:var(--txt);background:var(--panel2)}
+.btn-sm{padding:7px 12px;font-size:13px}
+.btn-block{width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.field label{font-size:13.5px;font-weight:600;color:var(--txt)}
+.input,select.input,textarea.input{
+  width:100%;background:#fffefb;border:1px solid var(--line2);border-radius:var(--r);
+  padding:10px 12px;outline:none;color:var(--txt)
+}
+.input:focus{border-color:var(--mint);outline:2px solid var(--mint);outline-offset:-1px}
+textarea.input{min-height:92px;resize:vertical;line-height:1.5}
+select.input{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235b655d' stroke-width='2.4'><path d='M6 9l6 6 6-6'/></svg>");
+  background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+.hint{font-size:13px;color:var(--dim);line-height:1.45}
+.err{color:#a8321d;font-size:13px;min-height:0}
+.ok{color:var(--mint)}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.chk{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;color:var(--muted);line-height:1.45}
+.chk input{margin-top:3px;accent-color:var(--mint);width:16px;height:16px;flex:none}
+
+/* ---------- wordmark ---------- */
+.wordmark{display:inline-flex;align-items:center;gap:.38em;font-family:var(--serif);font-weight:600;color:var(--txt);line-height:1;white-space:nowrap}
+.wordmark .leaf{width:1.05em;height:1.05em;fill:none;stroke:var(--mint);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wordmark .tag{font-family:var(--sans);font-weight:500;color:var(--dim);font-size:.5em;margin-left:.4em;padding-left:.9em;border-left:1px solid var(--line2)}
+.topbar-in .wordmark{font-size:20px}
+.auth-card .wordmark{font-size:26px}
+.modal .wordmark{font-size:14px;color:var(--muted);margin-bottom:6px}
+
+/* ---------- auth ---------- */
+#authScreen{min-height:calc(100vh - 24px);display:flex;align-items:center;justify-content:center;padding:26px 18px}
+#authScreen.as-overlay{position:fixed;inset:24px 0 0 0;z-index:120;min-height:0;overflow:auto;background:rgba(243,239,230,.94);padding:26px 18px}
+.auth-browse{width:100%;margin-top:8px;color:var(--muted);font-size:13px;padding:9px;border-radius:var(--r)}
+.auth-browse:hover{color:var(--txt);background:var(--panel2)}
+.auth-card{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);
+  padding:28px 26px 22px;box-shadow:var(--shadow)}
+.auth-title{font-family:var(--serif);font-size:26px;font-weight:600;margin:22px 0 6px;line-height:1.2}
+.auth-sub{color:var(--muted);font-size:14px;margin-bottom:20px}
+.auth-switch{text-align:center;font-size:14px;color:var(--muted);margin-top:16px}
+.auth-switch button{color:var(--mint);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.auth-legal{font-size:12.5px;color:var(--dim);margin-top:18px;text-align:center;line-height:1.5}
+
+/* ---------- shell ---------- */
+#app{min-height:calc(100vh - 24px);display:flex;flex-direction:column}
+.topbar{position:sticky;top:24px;z-index:40;background:var(--panel);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1120px;margin:0 auto;padding:0 20px;height:60px;display:flex;align-items:center;gap:14px}
+.tabs{display:flex;gap:4px;flex:1;justify-content:flex-start;margin-left:22px;align-self:stretch}
+.tab{padding:0 12px;font-size:14.5px;font-weight:500;color:var(--muted);display:flex;align-items:center;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab:hover{color:var(--txt)}
+.tab.active{color:var(--txt);font-weight:600;border-bottom-color:var(--mint)}
+.bell{position:relative;width:36px;height:36px;border-radius:var(--r);display:grid;place-items:center;
+  color:var(--muted);border:1px solid var(--line2);flex:none}
+.bell:hover{color:var(--txt);background:var(--panel2)}
+.bell.on{color:var(--mint);border-color:var(--mint)}
+.bell .dot{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;
+  font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;border:2px solid var(--panel);box-shadow:none}
+.bell .dot[hidden]{display:none}
+.n-item{display:flex;gap:11px;padding:12px 2px;border-bottom:1px solid var(--line);align-items:flex-start;cursor:pointer}
+.n-item:last-child{border-bottom:0}
+.n-item.unread{background:var(--panel2);border-radius:var(--r);padding:12px 10px;border-bottom-color:transparent;margin-bottom:4px}
+.n-ico{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--mintdim);color:var(--mint);font-size:15px}
+.n-main{flex:1;min-width:0}
+.n-main b{display:block;font-size:14px;line-height:1.35}
+.n-main span{display:block;font-size:13px;color:var(--muted);margin-top:2px;line-height:1.45}
+.n-time{font-size:12px;color:var(--dim);margin-top:4px}
+.user-chip{display:flex;align-items:center;gap:9px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid var(--line2)}
+.user-chip:hover{background:var(--panel2)}
+.avatar{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;
+  background:var(--mint);color:#fff;flex:none}
+.user-chip .nm{font-size:13.5px;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{flex:1;display:block}
+.view{display:none}
+.view.active{display:block;animation:fade .15s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.page{padding:32px 20px 64px}
+.page-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1.page-t{font-family:var(--serif);font-size:30px;margin:0 0 6px;font-weight:600;line-height:1.15}
+.page-s{color:var(--muted);font-size:15px;margin:0;max-width:60ch}
+
+/* ---------- map ---------- */
+.map-shell{position:relative;height:calc(100vh - 61px - 24px);min-height:460px;background:#e6e3da}
+#map{position:absolute;inset:0;z-index:1;background:#e6e3da}
+.map-overlay{position:absolute;z-index:5;pointer-events:none}
+.map-overlay>*{pointer-events:auto}
+.map-top{top:14px;left:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+.map-card{background:#fffdf8;border:1px solid var(--line2);border-radius:var(--r);
+  box-shadow:0 1px 3px rgba(40,34,16,.12);padding:8px 11px;font-size:13px;color:var(--muted)}
+.map-card b{color:var(--txt)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.lg{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.map-actions{position:absolute;right:14px;bottom:88px;z-index:6;display:flex;flex-direction:column;gap:6px}
+.mbtn{width:40px;height:40px;border-radius:var(--r);background:#fffdf8;border:1px solid var(--line2);
+  display:grid;place-items:center;box-shadow:0 1px 3px rgba(40,34,16,.12);color:var(--txt);font-size:17px}
+.mbtn:hover{background:var(--panel2)}
+.map-note{position:absolute;left:14px;bottom:22px;z-index:6;max-width:290px;font-size:12.5px;line-height:1.5}
+.map-fallback{position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center;z-index:2}
+#mapPickHint{position:absolute;top:0;left:0;right:0;z-index:9;background:var(--txt);color:#fff;
+  padding:11px 16px;font-weight:600;font-size:14px;text-align:center;display:none}
+
+/* map pin */
+.pin{width:26px;height:26px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;
+  box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer;color:#fff}
+.pin i{font-size:12px;font-style:normal;line-height:1;font-weight:700}
+.pin.me{width:16px;height:16px;background:var(--txt);border:3px solid #fff;box-shadow:0 0 0 1px var(--txt)}
+
+/* ---------- feed ---------- */
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;align-items:center}
+.chipf{padding:7px 12px;border-radius:var(--r);border:1px solid var(--line2);font-size:13.5px;font-weight:500;color:var(--muted)}
+.chipf:hover{color:var(--txt);background:var(--panel2)}
+.chipf.active{background:var(--txt);border-color:var(--txt);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);
+  overflow:hidden;display:flex;flex-direction:column;position:relative}
+.card:hover{border-color:var(--line2)}
+.card-img{aspect-ratio:4/3;background:var(--bg2);position:relative;overflow:hidden}
+.card-img img{width:100%;height:100%;object-fit:cover}
+.badge{position:absolute;top:10px;left:10px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:3px;color:#fff}
+.badge.reported{background:var(--red)}
+.badge.scheduled{background:var(--amber)}
+.badge.cleaned{background:var(--blue)}
+.badge.verified{background:#3b7a45}
+.card-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card-title{font-family:var(--serif);font-size:18px;font-weight:600;margin:0;line-height:1.25}
+.meta{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.meta .sep{width:3px;height:3px;border-radius:50%;background:var(--dim)}
+.card-note{font-size:14px;color:var(--muted);line-height:1.5;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-foot{display:flex;gap:8px;margin-top:auto;padding-top:8px;flex-wrap:wrap;align-items:center}
+.pill{font-size:12px;padding:2px 7px;border-radius:3px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.pill.green{background:var(--mintdim);color:var(--mint);border-color:#c3d3bc}
+.pill.amber{background:#f5e8c8;color:#7a5410;border-color:#e3cf9c}
+.empty{text-align:center;padding:56px 24px;border:1px dashed var(--line2);border-radius:var(--r2);color:var(--muted)}
+.empty h3{font-family:var(--serif);margin:0 0 6px;color:var(--txt);font-size:20px;font-weight:600}
+.empty p{margin:0 auto;max-width:44ch;font-size:14.5px}
+.empty .ico{display:none}
+
+/* ---------- report ---------- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:22px}
+.two-col{display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:start}
+.drop{border:1.5px dashed var(--line2);border-radius:var(--r2);aspect-ratio:16/10;display:grid;place-items:center;
+  background:#fffefb;cursor:pointer;overflow:hidden;position:relative;text-align:center;padding:20px}
+.drop:hover{border-color:var(--mint);background:#fff}
+.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.drop-ico{color:var(--dim);font-size:26px}
+.photo-src{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.invite-box{display:flex;gap:8px;align-items:center;background:#fffefb;border:1px solid var(--line2);border-radius:var(--r);padding:8px 11px;margin-top:8px}
+.invite-box code{flex:1;min-width:0;font-size:12.5px;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.privacy-box{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);border-left:3px solid var(--mint);
+  border-radius:3px;padding:10px 12px;font-size:13.5px;color:var(--muted);line-height:1.5;margin-bottom:16px}
+.privacy-box svg{display:none}
+.steps{display:grid;gap:14px;margin-top:6px;counter-reset:s}
+.step{display:flex;gap:12px;align-items:flex-start}
+.step-n{font-family:var(--serif);font-size:22px;line-height:1.1;color:var(--mint);font-weight:600;flex:none;width:20px}
+.step b{display:block;font-size:14.5px}
+.step span{font-size:13.5px;color:var(--muted)}
+
+/* ---------- cleanups list ---------- */
+.cl{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:14px 16px;
+  display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.cl + .cl{margin-top:10px}
+.cl-date{width:54px;height:58px;border-radius:4px;background:#fffefb;border:1px solid var(--line2);display:grid;
+  place-items:center;flex:none;text-align:center;line-height:1.05;padding:4px 0}
+.cl-date b{display:block;font-family:var(--serif);font-size:22px;color:var(--txt);font-weight:600}
+.cl-date span{font-size:11.5px;color:var(--muted)}
+.cl-main{flex:1;min-width:190px}
+.cl-main b{display:block;font-size:15px}
+.cl-main span{font-size:13px;color:var(--muted)}
+.cl-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- modal ---------- */
+.scrim{position:fixed;inset:0;background:rgba(29,38,32,.45);z-index:100;
+  display:flex;align-items:center;justify-content:center;padding:18px;animation:fade .12s ease}
+.modal{width:100%;max-width:520px;max-height:90vh;overflow:auto;background:var(--panel);
+  border:1px solid var(--line2);border-radius:10px;box-shadow:0 18px 50px rgba(30,25,10,.28);padding:24px}
+.modal.wide{max-width:680px}
+.modal-h{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:6px}
+.modal-t{font-family:var(--serif);font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.modal-s{color:var(--muted);font-size:14px;margin:6px 0 16px;line-height:1.55}
+.modal-x{width:32px;height:32px;border-radius:var(--r);display:grid;place-items:center;color:var(--muted);flex:none}
+.modal-x:hover{background:var(--panel2);color:var(--txt)}
+.modal-foot{display:flex;gap:10px;margin-top:20px}
+.modal-foot .btn{flex:1}
+.safety-hero{display:flex;gap:12px;align-items:center;background:#f7ecd0;border-left:3px solid var(--amber);
+  border-radius:3px;padding:12px 14px;margin-bottom:14px}
+.safety-hero .tri{display:none}
+.safety-hero b{display:block;font-size:14.5px;color:#4d3608}
+.safety-hero span{font-size:13.5px;color:#6b5320}
+.safety-list{margin:0;padding-left:18px;font-size:14px;color:var(--muted);line-height:1.6}
+.safety-list li{margin-bottom:6px}
+.accept-box{display:flex;gap:9px;align-items:flex-start;background:var(--panel2);border-radius:var(--r);
+  padding:11px 12px;font-size:13.5px;color:var(--muted);margin-top:14px;line-height:1.5}
+
+/* ---------- profile ---------- */
+.prof-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:22px}
+.prof-av{width:64px;height:64px;border-radius:50%;font-family:var(--serif);font-size:24px;display:grid;place-items:center;font-weight:600;
+  background:var(--mint);color:#fff;flex:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:20px;margin-bottom:26px}
+.stat{border-top:2px solid var(--txt);padding-top:10px}
+.stat b{display:block;font-family:var(--serif);font-size:32px;font-weight:600;line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+.sec-t{font-family:var(--serif);font-size:20px;font-weight:600;margin:30px 0 14px;display:flex;justify-content:space-between;align-items:center}
+.sec-t .btn{font-family:var(--sans)}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv span{color:var(--muted)}
+.kv b{font-weight:600;text-align:right}
+
+/* ---------- toasts ---------- */
+#toasts{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;flex-direction:column;gap:9px;max-width:380px}
+.toast{background:#fffefb;border:1px solid var(--line2);border-left:4px solid var(--mint);border-radius:var(--r);padding:11px 14px;box-shadow:var(--shadow);
+  animation:fade .18s ease;display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45}
+.toast.warn{border-left-color:var(--amber)}
+.toast.err{border-left-color:var(--red)}
+.toast .ico{display:none}
+.toast b{display:block;font-size:14px}
+.toast span{color:var(--muted);font-size:13px}
+
+/* ---------- misc ---------- */
+.banner{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);border-left:3px solid var(--mint);border-radius:3px;
+  padding:10px 13px;font-size:13.5px;color:var(--muted);line-height:1.5;margin-bottom:16px}
+.banner .ico{display:none}
+.banner.blue{background:#e4edf1;border-left-color:var(--blue);color:#3a5666}
+.banner.amber{background:#f7ecd0;border-left-color:var(--amber);color:#6b5320}
+.spinner{width:15px;height:15px;border:2px solid rgba(128,128,128,.35);border-top-color:currentColor;border-radius:50%;
+  animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.leaflet-container{background:#e6e3da!important;font-family:var(--sans)!important}
+.leaflet-control-attribution{background:rgba(251,249,243,.85)!important;color:var(--muted)!important}
+.leaflet-control-attribution a{color:var(--muted)!important}
+.leaflet-popup-content-wrapper{border-radius:var(--r)!important}
+
+@media(max-width:880px){
+  .two-col{grid-template-columns:1fr}
+  .tabs{display:none}
+  #toasts{left:12px;right:12px;bottom:78px;max-width:none}
+  .map-top{top:10px;left:10px;right:10px;gap:6px}
+  .map-card{padding:6px 10px;font-size:12px}
+  .map-card.legend{gap:6px 12px}
+  .drop{aspect-ratio:4/3}
+  .modal{padding:20px}
+  .auth-card{padding:24px 20px 18px}
+  .row{flex-wrap:wrap}
+  .row>*{min-width:136px}
+  .filters{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px;scrollbar-width:none;-ms-overflow-style:none}
+  .filters::-webkit-scrollbar{display:none}
+  .filters>*{flex:none}
+  .grid{grid-template-columns:1fr;gap:16px}
+  .page-h{gap:12px}
+  .modal{max-height:88vh}
+  .user-chip .nm{display:none}
+  .topbar-in{height:56px;padding:0 14px;gap:8px}
+  #navLogo{flex:1}
+  .map-shell{height:calc(100vh - 57px - 58px - 24px)}
+  .page{padding:22px 16px 90px}
+  .wrap{padding:0 16px}
+  .mobile-nav{display:flex!important}
+  h1.page-t{font-size:26px}
+  .map-note{display:none}
+}
+.mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;z-index:50;background:var(--panel);
+  border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom);gap:0}
+.mnav{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;
+  font-size:11.5px;font-weight:500;color:var(--muted);border-top:2px solid transparent;margin-top:-1px}
+.mnav .ico{font-size:20px}
+.mnav.active{color:var(--mint);border-top-color:var(--mint);font-weight:600}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.001s!important;transition:none!important}}
+
+/* splash: just the name, then it gets out of the way */
+.splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg);animation:splashOut .35s ease .8s forwards}
+.splash.gone{display:none}
+.splash.fading{animation:splashOut .3s ease forwards}
+.splash-inner{display:flex;flex-direction:column;align-items:center}
+.splash .wordmark{font-size:36px}
+@keyframes splashOut{from{opacity:1}to{opacity:0;visibility:hidden}}
+</style>
+</head>
+<body>
+<div class="credit">made by oliver smith:)</div>
+<div id="splash" class="splash" role="status" aria-live="polite"></div>
+
+<!-- ================= AUTH ================= -->
+<div id="authScreen">
+  <div class="auth-card">
+    <span id="authLogo"></span>
+    <h1 class="auth-title" id="authTitle">Create your account</h1>
+    <p class="auth-sub" id="authSub">Choose a username and tell us your country and area. We never ask for a street address.</p>
+
+    <form id="signupForm" autocomplete="off">
+      <div class="field">
+        <label for="suUser">Username</label>
+        <input class="input" id="suUser" placeholder="e.g. riverkeeper_leo" maxlength="24" autocapitalize="none" spellcheck="false" required>
+        <div class="hint" id="suUserHint">3–24 characters: letters, numbers, dots, dashes, underscores.</div>
+      </div>
+      <div class="field">
+        <label for="suPass">Password</label>
+        <input class="input" id="suPass" type="password" placeholder="At least 8 characters" minlength="8" required>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="suCountry">Country</label>
+          <select class="input" id="suCountry" required></select>
+        </div>
+        <div class="field">
+          <label for="suArea">Area / region</label>
+          <input class="input" id="suArea" placeholder="e.g. Kadıköy" maxlength="48" list="areaList" required>
+        </div>
+      </div>
+      <div class="chk" style="margin:4px 0 14px">
+        <input type="checkbox" id="suAgree" required>
+        <label for="suAgree">Other members can see my <b>country and area</b>. They never see my exact location or personal details.</label>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnSignup" type="submit">Create account</button>
+      <div class="err" id="suErr" style="margin-top:9px"></div>
+    </form>
+
+    <form id="loginForm" class="hidden" autocomplete="off">
+      <div class="field">
+        <label for="liUser">Username</label>
+        <input class="input" id="liUser" placeholder="your username" autocapitalize="none" spellcheck="false" required>
+      </div>
+      <div class="field">
+        <label for="liPass">Password</label>
+        <input class="input" id="liPass" type="password" placeholder="your password" required>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnLogin" type="submit">Log in</button>
+      <div class="err" id="liErr" style="margin-top:9px"></div>
+    </form>
+
+    <div class="auth-switch">
+      <span id="switchText">Already have an account?</span>
+      <button type="button" id="switchBtn">Log in</button>
+    </div>
+    <p class="auth-legal" id="authLegal">Accounts live in this browser only.<br>No tracking, no street addresses, no public profiles.</p>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="topbar-in">
+      <span id="navLogo"></span>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-view="map">Map</button>
+        <button class="tab" data-view="feed">Reports</button>
+        <button class="tab" data-view="report">Report</button>
+        <button class="tab" data-view="cleanups">Cleanups</button>
+        <button class="tab" data-view="profile">Profile</button>
+      </nav>
+      <button class="bell" id="btnBell" title="Notifications" aria-label="Notifications"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="dot" id="bellBadge" hidden>0</span></button>
+      <button class="user-chip" id="userChip" title="Your profile">
+        <span class="avatar" id="navAvatar">?</span>
+        <span class="nm" id="navName">…</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- MAP -->
+    <section class="view active" id="view-map">
+      <div class="map-shell">
+        <div id="map"><div id="mapFallback" class="map-fallback hidden"></div></div>
+        <div id="mapPickHint">Tap the map to place this report’s general area. Esc to cancel.</div>
+
+        <div class="map-overlay map-top">
+          <div class="map-card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span style="font-size:13px;color:var(--txt);font-weight:700" id="mapCount">0 reports</span>
+            <span style="width:1px;height:16px;background:var(--line2)"></span>
+            <select id="mapCountryFilter" class="input" style="width:auto;padding:5px 26px 5px 8px;font-size:12.5px;border-radius:4px;background-color:#fffefb"><option value="">All countries</option></select>
+          </div>
+          <button class="map-card" id="btnAlerts" title="Get notified when you enter a cleanup area" style="cursor:pointer;display:flex;align-items:center;gap:6px;color:var(--txt);font-weight:650">Alerts: off</button>
+          <div class="map-card legend">
+            <span class="lg"><i class="dot" style="background:#b5472a"></i>Reported</span>
+            <span class="lg"><i class="dot" style="background:#b9811c"></i>Cleanup set</span>
+            <span class="lg"><i class="dot" style="background:#2f6f93"></i>Awaiting check</span>
+            <span class="lg"><i class="dot" style="background:#3b7a45"></i>Verified clean</span>
+          </div>
+        </div>
+
+        <div class="map-actions">
+          <button class="mbtn" id="btnZoomIn" title="Zoom in">＋</button>
+          <button class="mbtn" id="btnZoomOut" title="Zoom out">−</button>
+          <button class="mbtn" id="btnRecenter" title="Fit all reports"><span class="ico"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span></button>
+          <button class="mbtn" id="btnLocate" title="Find me / turn on area alerts"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></span></button>
+          <button class="mbtn" id="btnMapHelp" title="How the map works">?</button>
+        </div>
+
+        <div class="map-overlay map-note">
+          <div class="map-card">
+            Pins are rounded to an area of about 1&nbsp;km. They never show a building, a home or anyone’s live position.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEED -->
+    <section class="view" id="view-feed">
+      <div class="wrap page">
+        <div class="page-h">
+          <div>
+            <h1 class="page-t">Reports</h1>
+            <p class="page-s">Every polluted place someone has flagged, and what happened after.</p>
+          </div>
+          <button class="btn btn-primary" data-go="report">New report</button>
+        </div>
+        <div class="banner" id="modeBanner" hidden></div>
+        <div class="filters" id="feedFilters">
+          <button class="chipf active" data-f="all">All</button>
+          <button class="chipf" data-f="reported">Needs help</button>
+          <button class="chipf" data-f="scheduled">Cleanup set</button>
+          <button class="chipf" data-f="cleaned">Awaiting check</button>
+          <button class="chipf" data-f="verified">Verified clean</button>
+          <span style="flex:1"></span>
+          <select id="feedSort" class="input" style="width:auto;padding:8px 30px 8px 11px;font-size:13px;border-radius:999px">
+            <option value="new">Newest first</option>
+            <option value="old">Oldest first</option>
+            <option value="support">Most supported</option>
+          </select>
+        </div>
+        <div class="grid" id="feedGrid"></div>
+        <div id="feedEmpty" class="empty hidden" style="margin-top:10px">
+          <h3>No reports yet</h3>
+          <p>Nobody has posted a report here. Add the first one with a photo and the name of the area.</p>
+          <button class="btn btn-primary" data-go="report" style="margin-top:16px">Add the first report</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- REPORT -->
+    <section class="view" id="view-report">
+      <div class="wrap page">
+        <div class="page-h">
+          <div>
+            <h1 class="page-t">Report a polluted place</h1>
+            <p class="page-s">Add a photo and the area it’s in. People nearby are notified, and anyone can organise a cleanup.</p>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <form class="panel" id="reportForm">
+            <div class="field">
+              <label>Photo of the place</label>
+              <div class="drop" id="dropZone">
+                <div id="dropInner">
+                  <div class="drop-ico"><span class="ico"><svg viewBox="0 0 24 24" width="30" height="30" style="width:30px;height:30px"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span></div>
+                  <div style="font-weight:650;margin-top:8px">Add a photo</div>
+                  <div class="hint" style="margin-top:4px">Choose a photo or take one. It’s shrunk in your browser before upload.</div>
+                </div>
+                <img id="photoPreview" class="hidden" alt="Selected photo">
+              </div>
+              <input type="file" id="photoInput" accept="image/*" class="hidden">
+              <input type="file" id="photoCam" accept="image/*" capture="environment" class="hidden">
+              <div class="photo-src">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnPickGallery">Choose from gallery</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnPickCamera">Take a photo</button>
+                <button type="button" class="btn btn-quiet btn-sm hidden" id="btnPhotoChange">Replace photo</button>
+              </div>
+              <div class="hint" id="photoHint">On a phone this opens your photo library, so no camera permission is needed. Photos are screened before they’re uploaded.</div>
+              <div class="err" id="photoErr" style="margin-top:6px"></div>
+            </div>
+
+            <div class="field">
+              <label for="noteInput">What’s there?</label>
+              <textarea class="input" id="noteInput" maxlength="400" placeholder="e.g. Broken bins behind the market, plastic blowing into the canal." required></textarea>
+            </div>
+
+            <div class="field">
+              <label for="catSelect">Type of pollution</label>
+              <select class="input" id="catSelect">
+                <option>Illegal dumping</option>
+                <option>Plastic waste</option>
+                <option>Litter / overflowing bins</option>
+                <option>Sewage or dirty water</option>
+                <option>Industrial waste</option>
+                <option>Construction debris</option>
+                <option>Hazardous / sharp waste</option>
+                <option>Other</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>Who can see this report?</label>
+              <div class="seg" id="visSeg">
+                <button type="button" class="chipf active" data-vis="public">Public</button>
+                <button type="button" class="chipf" data-vis="private">Private link</button>
+              </div>
+              <div class="hint" id="visHint">Public reports appear on the map for everyone and can be found by anyone.</div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label for="rpCountry">Country</label>
+                <select class="input" id="rpCountry" required></select>
+              </div>
+              <div class="field">
+                <label for="rpArea">Area</label>
+                <input class="input" id="rpArea" list="areaList" maxlength="48" placeholder="e.g. Gowanus" required>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Approximate spot on the map</label>
+              <div style="display:flex;gap:9px;flex-wrap:wrap">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnGeo">Use my area</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnPickMap">Pick on map</button>
+              </div>
+              <div class="hint" id="geoStatus" style="margin-top:2px">No exact address is stored — the pin is snapped to an area.</div>
+            </div>
+
+            <div class="privacy-box">
+              <div>Only your country and area are shown. The pin is rounded to a square of about 1&nbsp;km, so it can’t point to your home.</div>
+            </div>
+
+            <button class="btn btn-primary btn-block" type="submit" id="btnPost">Post report</button>
+            <div class="err" id="rpErr" style="margin-top:8px"></div>
+          </form>
+
+          <div>
+            <div class="panel">
+              <div style="font-family:var(--serif);font-weight:600;font-size:20px;margin-bottom:14px">How it works</div>
+              <div class="steps">
+                <div class="step"><div class="step-n">1</div><div><b>Someone reports a place</b><span>A photo, a category and an area. Enough to find the spot, not enough to track a person.</span></div></div>
+                <div class="step"><div class="step-n">2</div><div><b>People nearby are told</b><span>If you walk into an area with a cleanup coming up, the app lets you know.</span></div></div>
+                <div class="step"><div class="step-n">3</div><div><b>Anyone can organise a cleanup</b><span>Choose a date and a public meeting point. Neighbours sign up to join.</span></div></div>
+                <div class="step"><div class="step-n">4</div><div><b>The reporter checks the result</b><span>Only the person who reported the place can mark it clean. Then its pin turns green.</span></div></div>
+              </div>
+            </div>
+            <div class="banner blue" style="margin-top:14px">
+              <div>Cleanups happen in public places during daylight. You’ll see a short safety note before you join one.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLEANUPS -->
+    <section class="view" id="view-cleanups">
+      <div class="wrap page">
+        <div class="page-h">
+          <div>
+            <h1 class="page-t">Cleanups</h1>
+            <p class="page-s">Organise one, join one, or check on the ones you’re part of.</p>
+          </div>
+        </div>
+        <div class="filters" id="cleanupFilters">
+          <button class="chipf active" data-cf="upcoming">Upcoming</button>
+          <button class="chipf" data-cf="joined">Joined</button>
+          <button class="chipf" data-cf="hosted">Hosting</button>
+          <button class="chipf" data-cf="done">Finished</button>
+        </div>
+        <div id="cleanupList"></div>
+        <div id="cleanupEmpty" class="empty hidden" style="margin-top:10px">
+          <h3>No cleanups here</h3>
+          <p>Open a report and choose “Host a cleanup” to set a date and a public meeting point.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFILE -->
+    <section class="view" id="view-profile">
+      <div class="wrap page" id="profileBody"></div>
+    </section>
+  </main>
+
+  <nav class="mobile-nav" id="mobileNav">
+    <button class="mnav active" data-view="map"><span class="ico"><svg viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg></span>Map</button>
+    <button class="mnav" data-view="feed"><span class="ico"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>Reports</button>
+    <button class="mnav" data-view="report"><span class="ico"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>Report</button>
+    <button class="mnav" data-view="cleanups"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>Cleanups</button>
+    <button class="mnav" data-view="profile"><span class="ico"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>You</button>
+  </nav>
+</div>
+
+<datalist id="areaList"></datalist>
+<div id="modalRoot"></div>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* =========================================================
+   Green Earth — local-first community cleanup map
+   Everything is stored in this browser (localStorage).
+   ========================================================= */
+
+/* ---------- tiny helpers ---------- */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k === "html") n.innerHTML = v;
+    else if (k.startsWith("on") && typeof v === "function") n.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null) n.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return n;
+};
+/* line icons (24px grid, drawn with currentColor) */
+const ICONS = {
+  bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+};
+const ico = (name) => el("span", { class: "ico", html: '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.bell) + "</svg>" });
+const uid = (p = "id") => p + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const LS = "cleanmap.db.v1";
+const SESSION = "cleanmap.session.v1";
+
+/* ---------- countries (233) ---------- */
+const COUNTRIES = [{"n":"Algeria","r":"Africa"},{"n":"Angola","r":"Africa"},{"n":"Benin","r":"Africa"},{"n":"Botswana","r":"Africa"},{"n":"Burkina Faso","r":"Africa"},{"n":"Burundi","r":"Africa"},{"n":"Cabo Verde","r":"Africa"},{"n":"Cameroon","r":"Africa"},{"n":"Central African Republic","r":"Africa"},{"n":"Chad","r":"Africa"},{"n":"Comoros","r":"Africa"},{"n":"Congo (DRC)","r":"Africa"},{"n":"Congo (Republic)","r":"Africa"},{"n":"Côte d'Ivoire","r":"Africa"},{"n":"Djibouti","r":"Africa"},{"n":"Egypt","r":"Africa"},{"n":"Equatorial Guinea","r":"Africa"},{"n":"Eritrea","r":"Africa"},{"n":"Eswatini","r":"Africa"},{"n":"Ethiopia","r":"Africa"},{"n":"Gabon","r":"Africa"},{"n":"Gambia","r":"Africa"},{"n":"Ghana","r":"Africa"},{"n":"Guinea","r":"Africa"},{"n":"Guinea-Bissau","r":"Africa"},{"n":"Kenya","r":"Africa"},{"n":"Lesotho","r":"Africa"},{"n":"Liberia","r":"Africa"},{"n":"Libya","r":"Africa"},{"n":"Madagascar","r":"Africa"},{"n":"Malawi","r":"Africa"},{"n":"Mali","r":"Africa"},{"n":"Mauritania","r":"Africa"},{"n":"Mauritius","r":"Africa"},{"n":"Mayotte","r":"Africa"},{"n":"Morocco","r":"Africa"},{"n":"Mozambique","r":"Africa"},{"n":"Namibia","r":"Africa"},{"n":"Niger","r":"Africa"},{"n":"Nigeria","r":"Africa"},{"n":"Rwanda","r":"Africa"},{"n":"Réunion","r":"Africa"},{"n":"Saint Helena","r":"Africa"},{"n":"Senegal","r":"Africa"},{"n":"Seychelles","r":"Africa"},{"n":"Sierra Leone","r":"Africa"},{"n":"Somalia","r":"Africa"},{"n":"South Africa","r":"Africa"},{"n":"South Sudan","r":"Africa"},{"n":"Sudan","r":"Africa"},{"n":"São Tomé and Príncipe","r":"Africa"},{"n":"Tanzania","r":"Africa"},{"n":"Togo","r":"Africa"},{"n":"Tunisia","r":"Africa"},{"n":"Uganda","r":"Africa"},{"n":"Western Sahara","r":"Africa"},{"n":"Zambia","r":"Africa"},{"n":"Zimbabwe","r":"Africa"},{"n":"Afghanistan","r":"Asia"},{"n":"Armenia","r":"Asia"},{"n":"Azerbaijan","r":"Asia"},{"n":"Bahrain","r":"Asia"},{"n":"Bangladesh","r":"Asia"},{"n":"Bhutan","r":"Asia"},{"n":"Brunei","r":"Asia"},{"n":"Cambodia","r":"Asia"},{"n":"China","r":"Asia"},{"n":"Cyprus","r":"Asia"},{"n":"Georgia","r":"Asia"},{"n":"Hong Kong","r":"Asia"},{"n":"India","r":"Asia"},{"n":"Indonesia","r":"Asia"},{"n":"Iran","r":"Asia"},{"n":"Iraq","r":"Asia"},{"n":"Israel","r":"Asia"},{"n":"Japan","r":"Asia"},{"n":"Jordan","r":"Asia"},{"n":"Kazakhstan","r":"Asia"},{"n":"Kuwait","r":"Asia"},{"n":"Kyrgyzstan","r":"Asia"},{"n":"Laos","r":"Asia"},{"n":"Lebanon","r":"Asia"},{"n":"Macau","r":"Asia"},{"n":"Malaysia","r":"Asia"},{"n":"Maldives","r":"Asia"},{"n":"Mongolia","r":"Asia"},{"n":"Myanmar","r":"Asia"},{"n":"Nepal","r":"Asia"},{"n":"North Korea","r":"Asia"},{"n":"Oman","r":"Asia"},{"n":"Pakistan","r":"Asia"},{"n":"Palestine","r":"Asia"},{"n":"Philippines","r":"Asia"},{"n":"Qatar","r":"Asia"},{"n":"Saudi Arabia","r":"Asia"},{"n":"Singapore","r":"Asia"},{"n":"South Korea","r":"Asia"},{"n":"Sri Lanka","r":"Asia"},{"n":"Syria","r":"Asia"},{"n":"Taiwan","r":"Asia"},{"n":"Tajikistan","r":"Asia"},{"n":"Thailand","r":"Asia"},{"n":"Timor-Leste","r":"Asia"},{"n":"Turkey","r":"Asia"},{"n":"Turkmenistan","r":"Asia"},{"n":"United Arab Emirates","r":"Asia"},{"n":"Uzbekistan","r":"Asia"},{"n":"Vietnam","r":"Asia"},{"n":"Yemen","r":"Asia"},{"n":"Albania","r":"Europe"},{"n":"Andorra","r":"Europe"},{"n":"Austria","r":"Europe"},{"n":"Belarus","r":"Europe"},{"n":"Belgium","r":"Europe"},{"n":"Bosnia and Herzegovina","r":"Europe"},{"n":"Bulgaria","r":"Europe"},{"n":"Croatia","r":"Europe"},{"n":"Czechia","r":"Europe"},{"n":"Denmark","r":"Europe"},{"n":"Estonia","r":"Europe"},{"n":"Faroe Islands","r":"Europe"},{"n":"Finland","r":"Europe"},{"n":"France","r":"Europe"},{"n":"Germany","r":"Europe"},{"n":"Gibraltar","r":"Europe"},{"n":"Greece","r":"Europe"},{"n":"Guernsey","r":"Europe"},{"n":"Hungary","r":"Europe"},{"n":"Iceland","r":"Europe"},{"n":"Ireland","r":"Europe"},{"n":"Isle of Man","r":"Europe"},{"n":"Italy","r":"Europe"},{"n":"Jersey","r":"Europe"},{"n":"Kosovo","r":"Europe"},{"n":"Latvia","r":"Europe"},{"n":"Liechtenstein","r":"Europe"},{"n":"Lithuania","r":"Europe"},{"n":"Luxembourg","r":"Europe"},{"n":"Malta","r":"Europe"},{"n":"Moldova","r":"Europe"},{"n":"Monaco","r":"Europe"},{"n":"Montenegro","r":"Europe"},{"n":"Netherlands","r":"Europe"},{"n":"North Macedonia","r":"Europe"},{"n":"Norway","r":"Europe"},{"n":"Poland","r":"Europe"},{"n":"Portugal","r":"Europe"},{"n":"Romania","r":"Europe"},{"n":"Russia","r":"Europe"},{"n":"San Marino","r":"Europe"},{"n":"Serbia","r":"Europe"},{"n":"Slovakia","r":"Europe"},{"n":"Slovenia","r":"Europe"},{"n":"Spain","r":"Europe"},{"n":"Svalbard","r":"Europe"},{"n":"Sweden","r":"Europe"},{"n":"Switzerland","r":"Europe"},{"n":"Ukraine","r":"Europe"},{"n":"United Kingdom","r":"Europe"},{"n":"Vatican City","r":"Europe"},{"n":"Åland Islands","r":"Europe"},{"n":"Anguilla","r":"North America"},{"n":"Antigua and Barbuda","r":"North America"},{"n":"Aruba","r":"North America"},{"n":"Bahamas","r":"North America"},{"n":"Barbados","r":"North America"},{"n":"Belize","r":"North America"},{"n":"Bermuda","r":"North America"},{"n":"British Virgin Islands","r":"North America"},{"n":"Canada","r":"North America"},{"n":"Cayman Islands","r":"North America"},{"n":"Costa Rica","r":"North America"},{"n":"Cuba","r":"North America"},{"n":"Curaçao","r":"North America"},{"n":"Dominica","r":"North America"},{"n":"Dominican Republic","r":"North America"},{"n":"El Salvador","r":"North America"},{"n":"Greenland","r":"North America"},{"n":"Grenada","r":"North America"},{"n":"Guadeloupe","r":"North America"},{"n":"Guatemala","r":"North America"},{"n":"Haiti","r":"North America"},{"n":"Honduras","r":"North America"},{"n":"Jamaica","r":"North America"},{"n":"Martinique","r":"North America"},{"n":"Mexico","r":"North America"},{"n":"Montserrat","r":"North America"},{"n":"Nicaragua","r":"North America"},{"n":"Panama","r":"North America"},{"n":"Puerto Rico","r":"North America"},{"n":"Saint Kitts and Nevis","r":"North America"},{"n":"Saint Lucia","r":"North America"},{"n":"Saint Vincent and the Grenadines","r":"North America"},{"n":"Sint Maarten","r":"North America"},{"n":"Trinidad and Tobago","r":"North America"},{"n":"Turks and Caicos Islands","r":"North America"},{"n":"US Virgin Islands","r":"North America"},{"n":"United States","r":"North America"},{"n":"Argentina","r":"South America"},{"n":"Bolivia","r":"South America"},{"n":"Brazil","r":"South America"},{"n":"Chile","r":"South America"},{"n":"Colombia","r":"South America"},{"n":"Ecuador","r":"South America"},{"n":"Falkland Islands","r":"South America"},{"n":"French Guiana","r":"South America"},{"n":"Guyana","r":"South America"},{"n":"Paraguay","r":"South America"},{"n":"Peru","r":"South America"},{"n":"Suriname","r":"South America"},{"n":"Uruguay","r":"South America"},{"n":"Venezuela","r":"South America"},{"n":"American Samoa","r":"Oceania"},{"n":"Australia","r":"Oceania"},{"n":"Cook Islands","r":"Oceania"},{"n":"Fiji","r":"Oceania"},{"n":"French Polynesia","r":"Oceania"},{"n":"Guam","r":"Oceania"},{"n":"Kiribati","r":"Oceania"},{"n":"Marshall Islands","r":"Oceania"},{"n":"Micronesia","r":"Oceania"},{"n":"Nauru","r":"Oceania"},{"n":"New Caledonia","r":"Oceania"},{"n":"New Zealand","r":"Oceania"},{"n":"Niue","r":"Oceania"},{"n":"Northern Mariana Islands","r":"Oceania"},{"n":"Palau","r":"Oceania"},{"n":"Papua New Guinea","r":"Oceania"},{"n":"Samoa","r":"Oceania"},{"n":"Solomon Islands","r":"Oceania"},{"n":"Tonga","r":"Oceania"},{"n":"Tuvalu","r":"Oceania"},{"n":"Vanuatu","r":"Oceania"}];
+
+/* ---------- database ---------- */
+const DEFAULT_DB = () => ({
+  v: 1,
+  users: {},          // key: lowercase username
+  posts: [],          // reports
+  cleanups: [],       // hosted cleanups (postId, hostId, dateISO, time, meetNote, rsvps[])
+  settings: { gmapsKey: "", alertsOn: false, demoTried: false },
+  createdAt: Date.now(),
+});
+let DB = DEFAULT_DB();
+
+function dropDemoData() {
+  // Seeded sample content is opt-in (Settings → Add sample reports). Strip any
+  // sample reports/cleanups that older builds left in this browser, plus anything
+  // that referenced them. Real user reports are never touched.
+  const demoPosts = new Set(DB.posts.filter((p) => p.authorId === "cleanmap_demo" || p.demo).map((p) => p.id));
+  const demoCleanups = DB.cleanups.filter((c) => c.hostId === "cleanmap_demo" || demoPosts.has(c.postId));
+  if (!demoPosts.size && !demoCleanups.length) return;
+  DB.posts = DB.posts.filter((p) => !demoPosts.has(p.id));
+  const gone = new Set(demoCleanups.map((c) => c.id));
+  DB.cleanups = DB.cleanups.filter((c) => !gone.has(c.id));
+  dbSave();
+}
+
+function dbLoad() {
+  try {
+    const raw = localStorage.getItem(LS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      DB = Object.assign(DEFAULT_DB(), parsed);
+      DB.users = parsed.users || {};
+      DB.posts = parsed.posts || [];
+      DB.cleanups = parsed.cleanups || [];
+      DB.settings = Object.assign(DEFAULT_DB().settings, parsed.settings || {});
+    }
+  } catch (e) { console.warn("load failed", e); }
+}
+function dbSave() {
+  try { localStorage.setItem(LS, JSON.stringify(DB)); return true; }
+  catch (e) {
+    toast("Storage full", "This browser’s local storage is full. Remove a report or photo to keep going.", "err");
+    return false;
+  }
+}
+
+/* ---------- session ---------- */
+let ME = null;
+function sessionKey() { return sessionStorage.getItem(SESSION) || localStorage.getItem(SESSION) || null; }
+function setSession(key) {
+  if (key) { sessionStorage.setItem(SESSION, key); localStorage.setItem(SESSION, key); }
+  else { sessionStorage.removeItem(SESSION); localStorage.removeItem(SESSION); }
+}
+function restoreSession() {
+  const key = sessionKey();
+  if (key && DB.users[key]) { ME = DB.users[key]; return true; }
+  return false;
+}
+
+/* ---------- crypto: PBKDF2 ---------- */
+const enc = new TextEncoder();
+const toHex = (buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+async function hashPassword(password, saltHex) {
+  const salt = Uint8Array.from(saltHex.match(/.{2}/g).map((h) => parseInt(h, 16)));
+  const keyMat = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 150000, hash: "SHA-256" }, keyMat, 256);
+  return toHex(bits);
+}
+function newSalt() {
+  const a = new Uint8Array(16); crypto.getRandomValues(a);
+  return toHex(a.buffer);
+}
+
+/* ---------- geo helpers ---------- */
+function haversine(a, b, c, d) {
+  const R = 6371000, toRad = (x) => (x * Math.PI) / 180;
+  const dLat = toRad(c - a), dLon = toRad(d - b);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a)) * Math.cos(toRad(c)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+/* snap coordinates to a ~1 km grid so no exact address is ever stored */
+function snapArea(lat, lng) {
+  return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 };
+}
+
+/* ---------- toasts ---------- */
+function toast(title, body = "", kind = "ok", ms = 5200) {
+  const host = $("#toasts");
+  if (!host) return;
+  const t = el("div", { class: "toast " + (kind === "ok" ? "" : kind) },
+    el("div", {}, el("b", { text: title }), body ? el("span", { text: body }) : null));
+  host.append(t);
+  setTimeout(() => { t.style.opacity = "0"; t.style.transform = "translateX(20px)"; t.style.transition = ".25s"; }, ms);
+  setTimeout(() => t.remove(), ms + 320);
+}
+
+/* ---------- modal helper ---------- */
+let openModal = null;
+function modal(contentNode, opts = {}) {
+  closeModal();
+  const box = el("div", { class: "modal" + (opts.wide ? " wide" : ""), role: "dialog", "aria-modal": "true" }, contentNode);
+  const scrim = el("div", { class: "scrim" }, box);
+  scrim.addEventListener("mousedown", (e) => { if (e.target === scrim && opts.dismissable !== false) closeModal(); });
+  $("#modalRoot").append(scrim);
+  const onKey = (e) => { if (e.key === "Escape" && opts.dismissable !== false) closeModal(); };
+  document.addEventListener("keydown", onKey);
+  const prev = document.activeElement;
+  openModal = { scrim, onKey, prev };
+  const focusable = box.querySelector("input,select,textarea,button");
+  if (focusable) setTimeout(() => focusable.focus({ preventScroll: true }), 60);
+  return box;
+}
+function closeModal() {
+  if (!openModal) return;
+  document.removeEventListener("keydown", openModal.onKey);
+  openModal.scrim.remove();
+  if (openModal.prev && openModal.prev.focus) { try { openModal.prev.focus({ preventScroll: true }); } catch (e) {} }
+  openModal = null;
+}
+function modalHead(title, sub) {
+  return el("div", { class: "modal-h" },
+    el("div", {},
+      el("div", { html: logoHTML({ compact: true, tag: false }) }),
+      el("h2", { class: "modal-t", text: title }),
+      sub ? el("p", { class: "modal-s", text: sub }) : null),
+    el("button", { class: "modal-x", "aria-label": "Close", onclick: closeModal }, "✕"));
+}
+
+/* ---------- status helpers ---------- */
+const STATUS = {
+  reported:  { label: "Reported",        color: "#b5472a", bg: "reported",  icon: "!" },
+  scheduled: { label: "Cleanup set",     color: "#b9811c", bg: "scheduled", icon: "◷" },
+  cleaned:   { label: "Awaiting check",  color: "#2f6f93", bg: "cleaned",   icon: "?" },
+  verified:  { label: "Verified clean",  color: "#3b7a45", bg: "verified",  icon: "✓" },
+};
+function postStatus(p) {
+  if (p.status === "verified" || p.status === "cleaned") return p.status;
+  const upcoming = DB.cleanups.some((c) => c.postId === p.id && c.state !== "done");
+  return upcoming ? "scheduled" : "reported";
+}
+function activeCleanup(postId) {
+  return DB.cleanups.find((c) => c.postId === postId && c.state !== "done") || null;
+}
+function isHost(c) { return ME && c.hostId === ME.key; }
+function isJoined(c) { return ME && (c.rsvps || []).some((r) => r.userId === ME.key); }
+function fmtDate(iso) {
+  const d = new Date(iso + "T12:00:00");
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+function fmtDayNum(iso) {
+  const d = new Date(iso + "T12:00:00");
+  return { day: d.getDate(), mon: d.toLocaleDateString(undefined, { month: "short" }) };
+}
+function whenLabel(c) {
+  const d = new Date(c.dateISO + "T" + (c.time || "09:00") + ":00");
+  return d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function initials(name) { return String(name || "?").replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "?"; }
+
+/* ---------- placeholders for reports without a photo ---------- */
+function placeholderPhoto(seed, color) {
+  const hue = seed % 360, hue2 = (hue + 38) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="hsl(${hue},22%,86%)"/><stop offset="1" stop-color="hsl(${hue2},24%,78%)"/>
+    </linearGradient>
+    <linearGradient id="gr" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="hsl(${hue2},16%,62%)"/><stop offset="1" stop-color="hsl(${hue2},18%,50%)"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#sky)"/>
+  <circle cx="620" cy="120" r="54" fill="hsl(${hue},45%,97%)" opacity=".7"/>
+  <path d="M0 340 Q 200 290 400 330 T 800 320 V500 H0 Z" fill="url(#gr)"/>
+  <g opacity=".5" fill="hsl(${hue2},20%,26%)">
+    <path d="M150 405 q-26-4-26-24 0-22 26-22 l52 0 q22 0 22 20 0 24-24 26 z"/>
+    <rect x="248" y="372" width="16" height="58" rx="7"/>
+    <path d="M247 372 h18 v-14 a9 9 0 0 0 -18 0 z"/>
+    <circle cx="330" cy="412" r="20"/>
+    <rect x="368" y="388" width="54" height="32" rx="6"/>
+    <path d="M430 420 h44 l10-26 h-44 z"/>
+    <rect x="510" y="360" width="26" height="60" rx="5"/>
+    <path d="M536 366 q22 6 0 24 z"/>
+  </g>
+  <g opacity=".5" stroke="hsl(${hue2},20%,28%)" stroke-width="2" fill="none">
+    <path d="M600 402 q30-16 60 0"/><path d="M612 418 q24-12 48 0"/>
+  </g>
+  <text x="400" y="470" text-anchor="middle" font-family="sans-serif" font-size="17" fill="hsl(${hue2},16%,24%)" letter-spacing="1">sample report · no photo</text>
+  </svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+/* ----- Green Earth wordmark ----- */
+let _lmId = 0;
+function logoHTML(opts = {}) {
+  return `<span class="wordmark${opts.compact ? " compact" : ""}" role="img" aria-label="Green Earth">` +
+    `<svg class="leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20C4.5 11 10 4.5 20 4c.5 9.5-5 15.5-13.5 15.5"/><path d="M5 20l8-8"/></svg>` +
+    `<span aria-hidden="true">Green Earth</span>` +
+    (opts.tag ? `<span class="tag">cleanup map</span>` : ``) +
+  `</span>`;
+}
+
+function splashInnerHTML() {
+  return `<div class="splash-inner">` + logoHTML() + `</div>`;
+}
+function hideSplash() {
+  const s = $("#splash");
+  if (!s || s.classList.contains("fading") || s.classList.contains("gone")) return;
+  s.classList.add("fading");
+  setTimeout(() => { s.classList.add("gone"); }, 500);
+}
+
+/* =========================================================
+   AUTH UI
+   ========================================================= */
+function fillCountrySelects() {
+  const groups = {};
+  for (const c of COUNTRIES) (groups[c.r] = groups[c.r] || []).push(c);
+  const build = (sel, firstLabel) => {
+    sel.textContent = "";
+    if (firstLabel) sel.append(el("option", { value: "" }, firstLabel));
+    for (const r of Object.keys(groups)) {
+      const og = el("optgroup", { label: r });
+      for (const c of groups[r]) og.append(el("option", { value: c.n, text: c.n }));
+      sel.append(og);
+    }
+  };
+  build($("#suCountry"), null);
+  build($("#rpCountry"), null);
+  $("#suCountry").value = "United States";
+  $("#rpCountry").value = "United States";
+  $("#mapCountryFilter").append(...COUNTRIES.map((c) => el("option", { value: c.n, text: c.n })));
+}
+
+let authMode = "signup";
+function switchAuth(mode) {
+  authMode = mode;
+  const signup = mode === "signup";
+  $("#signupForm").classList.toggle("hidden", !signup);
+  $("#loginForm").classList.toggle("hidden", signup);
+  $("#authTitle").textContent = signup ? "Create your account" : "Welcome back";
+  $("#authSub").textContent = signup
+    ? "Choose a username and tell us your country and area. We never ask for a street address."
+    : "Log in to see your reports, cleanups and area alerts.";
+  $("#switchText").textContent = signup ? "Already have an account?" : "New to Green Earth?";
+  $("#switchBtn").textContent = signup ? "Log in" : "Create one";
+  $$(".err").forEach((e) => (e.textContent = ""));
+}
+
+const USERNAME_RE = /^[a-zA-Z0-9._-]{3,24}$/;
+
+/* ---------- moderation (mirrors the server; the server is authoritative) ---------- */
+const RESERVED_NAMES = new Set([
+  "admin", "administrator", "moderator", "mod", "support", "staff", "official", "system",
+  "root", "security", "help", "greenearth", "cleanmap", "owner", "team", "helpdesk",
+  "verified", "admin1", "administrator1",
+]);
+
+function normalizeForModeration(input) {
+  return String(input || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[0@]/g, "o")
+    .replace(/1/g, "i")
+    .replace(/3/g, "e")
+    .replace(/4/g, "a")
+    .replace(/[5$]/g, "s")
+    .replace(/7/g, "t")
+    .replace(/8/g, "b")
+    .replace(/9/g, "g");
+}
+
+const collapseRepeats = (s) => s.replace(/(.)\1+/g, "$1");
+
+const STRONG_WORDS = [
+  "nigger", "nigga", "faggot", "fagot", "retard", "tranny", "kike", "wetback", "chink",
+  "raghead", "towelhead", "gook", "beaner", "cunt", "twat", "asshole", "arsehole",
+  "dumbass", "jackass", "blowjob", "handjob", "masturbat", "porn", "hentai", "orgasm",
+  "boobies", "titties", "nipples", "penis", "vagina", "pussy", "sperm", "jizz",
+  "fuck", "shit", "bitch", "bastard", "wanker", "tosser", "bollocks", "bollock",
+  "rape", "rapist", "pedo", "paedo", "molest", "incest", "bestiality", "zoophile",
+  "nazi", "hitler", "isis", "whore", "slut", "hooker", "douche", "nude", "nudes",
+  "naked", "sexcam", "gypsy", "kill yourself",
+];
+
+/* words only blocked when they stand alone — they occur inside innocent names */
+const WEAK_WORDS = [
+  "ass", "cum", "anal", "anus", "cock", "dick", "tits", "boob", "coon", "spic",
+  "paki", "fuk", "kys", "prick", "escort", "bimbo",
+];
+
+/* innocent words that contain a strong fragment */
+const SAFE_PARTS = ["shiitake", "shitake", "grape", "drape", "scrape"];
+
+function usernameProblem(rawName) {
+  const normalized = normalizeForModeration(rawName);
+  const tokens = normalized.split(/[^a-z0-9]+/).filter(Boolean);
+  const compact = normalized.replace(/[^a-z0-9]/g, "");
+  let scrubbed = compact;
+  for (const safe of SAFE_PARTS) scrubbed = scrubbed.split(safe).join("|");
+  const flat = collapseRepeats(scrubbed);
+
+  for (const word of STRONG_WORDS) {
+    const simple = word.replace(/[^a-z]/g, "");
+    if (simple && (scrubbed.includes(simple) || flat.includes(simple))) {
+      return "That username contains language we don’t allow. Please choose another.";
+    }
+  }
+  for (const word of WEAK_WORDS) {
+    if (tokens.some((t) => {
+      const c = collapseRepeats(t);
+      return t === word || c === word || c === collapseRepeats(word);
+    })) {
+      return "That username contains language we don’t allow. Please choose another.";
+    }
+  }
+  for (const token of tokens) {
+    if (RESERVED_NAMES.has(token) || RESERVED_NAMES.has(collapseRepeats(token))) {
+      return "That username is reserved. Please choose something personal to you.";
+    }
+  }
+  if (/^(.)\1{3,}$/.test(compact)) return "That username doesn’t look like a name. Please choose another.";
+  if (compact.includes("http") || compact.includes("www.")) return "Links aren’t allowed in usernames.";
+  if (/^\d+$/.test(compact)) return "Usernames can’t be only numbers.";
+  return null;
+}
+
+/* photo check: large contiguous skin-coloured area → probably nudity / a close-up of people */
+function imageSkinStats(ctx, w, h) {
+  const d = ctx.getImageData(0, 0, w, h).data;
+  const mask = new Uint8Array(w * h);
+  let count = 0;
+  for (let p = 0, i = 0; p < w * h; p++, i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (r > 95 && g > 40 && b > 20 && mx - mn > 15 && Math.abs(r - g) > 15 && r > g && r > b) {
+      mask[p] = 1; count++;
+    }
+  }
+  const seen = new Uint8Array(w * h);
+  const stack = [];
+  let largest = 0;
+  for (let p = 0; p < w * h; p++) {
+    if (!mask[p] || seen[p]) continue;
+    let size = 0; stack.push(p); seen[p] = 1;
+    while (stack.length) {
+      const q = stack.pop(); size++;
+      const x = q % w, y = (q / w) | 0;
+      if (x > 0 && mask[q - 1] && !seen[q - 1]) { seen[q - 1] = 1; stack.push(q - 1); }
+      if (x < w - 1 && mask[q + 1] && !seen[q + 1]) { seen[q + 1] = 1; stack.push(q + 1); }
+      if (y > 0 && mask[q - w] && !seen[q - w]) { seen[q - w] = 1; stack.push(q - w); }
+      if (y < h - 1 && mask[q + w] && !seen[q + w]) { seen[q + w] = 1; stack.push(q + w); }
+    }
+    if (size > largest) largest = size;
+  }
+  return { ratio: count / (w * h), largest: largest / (w * h) };
+}
+
+function checkImageSafety(canvas) {
+  try {
+    const S = 96;
+    const ratio = canvas.width / canvas.height;
+    const small = document.createElement("canvas");
+    small.width = S;
+    small.height = Math.max(1, Math.round(S / ratio));
+    const ctx = small.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(canvas, 0, 0, small.width, small.height);
+    const stats = imageSkinStats(ctx, small.width, small.height);
+    return { safe: !(stats.ratio > 0.52 && stats.largest > 0.34), stats };
+  } catch (e) {
+    return { safe: true, stats: null };
+  }
+}
+function validateUsername(name) {
+  if (!USERNAME_RE.test(name)) return "Use 3–24 characters: letters, numbers, dot, dash or underscore.";
+  return null;
+}
+function usernameTaken(name) {
+  return Object.prototype.hasOwnProperty.call(DB.users, name.toLowerCase());
+}
+
+/* =========================================================
+   SHARED BOARD — optional sync server
+   The app runs in "local" mode when no API is reachable, and in
+   "shared" mode when it is served by (or pointed at) the sync server.
+   ========================================================= */
+const Api = {
+  base: "",
+  token: localStorage.getItem("ge.token.v1") || "",
+  setToken(t) {
+    this.token = t || "";
+    if (t) localStorage.setItem("ge.token.v1", t);
+    else localStorage.removeItem("ge.token.v1");
+  },
+  async req(path, opts = {}) {
+    const headers = { "Content-Type": "application/json" };
+    if (this.token) headers.Authorization = "Bearer " + this.token;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(this.base + path, {
+        method: opts.method || "GET",
+        headers,
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+        signal: ctl.signal,
+      });
+      const text = await r.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch (e) {}
+      if (!r.ok) {
+        const err = new Error(data.error || "Request failed (" + r.status + ")");
+        err.status = r.status;
+        throw err;
+      }
+      return data;
+    } finally { clearTimeout(timer); }
+  },
+  health() { return this.req("/api/health"); },
+  state() { return this.req("/api/state"); },
+  me() { return this.req("/api/me"); },
+  signup(payload) { return this.req("/api/signup", { method: "POST", body: payload }); },
+  login(payload) { return this.req("/api/login", { method: "POST", body: payload }); },
+  logout() { return this.req("/api/logout", { method: "POST" }); },
+  rename(username) { return this.req("/api/rename", { method: "POST", body: { username } }); },
+  addPost(post) { return this.req("/api/posts", { method: "POST", body: { post } }); },
+  patchPost(id, patch) { return this.req("/api/posts/" + encodeURIComponent(id), { method: "PATCH", body: { patch } }); },
+  addCleanup(cleanup) { return this.req("/api/cleanups", { method: "POST", body: { cleanup } }); },
+  patchCleanup(id, patch) { return this.req("/api/cleanups/" + encodeURIComponent(id), { method: "PATCH", body: { patch } }); },
+  notifications() { return this.req("/api/notifications"); },
+  markRead(ids) { return this.req("/api/notifications/read", { method: "POST", body: ids ? { ids } : {} }); },
+  invite(token) { return this.req("/api/invite/" + encodeURIComponent(token)); },
+  reportPost(id, reason) { return this.req("/api/posts/" + encodeURIComponent(id) + "/report", { method: "POST", body: { reason } }); },
+};
+
+/* Values that come from config.js / config.json — never from the UI.
+   Editing that file is the only way to change them, so no per-browser value
+   can override what the site owner set. */
+const SITE = {
+  apiBase: "",
+  gmapsKey: "",
+  supabaseUrl: "",
+  supabasePublishableKey: "",
+  source: "none",
+  problem: ""
+};
+
+function configProblemFor(apiBase, protocol) {
+  if (!apiBase) return "";
+  if (protocol === "https:" && /^http:\/\//i.test(apiBase)) return "mixed-content";
+  return "";
+}
+
+function applySiteConfig(cfg, source) {
+  if (!cfg || typeof cfg !== "object") return;
+  if (typeof cfg.apiBase === "string") SITE.apiBase = cfg.apiBase.trim().replace(/\/+$/, "");
+  if (typeof cfg.gmapsKey === "string") SITE.gmapsKey = cfg.gmapsKey.trim();
+  if (typeof cfg.supabaseUrl === "string") SITE.supabaseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, "");
+  if (typeof cfg.supabasePublishableKey === "string") SITE.supabasePublishableKey = cfg.supabasePublishableKey.trim();
+  SITE.source = source || "config";
+  // A page served over https cannot call an http API — the browser blocks it
+  // before any request is made, which looks like "the URL does nothing".
+  SITE.problem = configProblemFor(SITE.apiBase, location.protocol);
+  if (SITE.problem === "mixed-content") SITE.apiBase = "";
+  if (window.console && window.console.info) {
+    console.info("[Green Earth] config from " + SITE.source + ":", {
+      apiBase: SITE.apiBase || "(none)",
+      gmapsKey: SITE.gmapsKey ? "(set)" : "(none)",
+      supabaseUrl: SITE.supabaseUrl || "(none)",
+      supabasePublishableKey: SITE.supabasePublishableKey ? "(set)" : "(none)",
+      problem: SITE.problem || null,
+    });
+  }
+}
+
+async function loadRuntimeConfig() {
+  // Site-wide settings, set once by whoever runs the site.
+  // Preferred: config.js next to index.html (window.GREEN_EARTH_CONFIG).
+  // Also accepted: config.json (same keys) for JSON-only setups.
+  if (typeof window !== "undefined" && window.GREEN_EARTH_CONFIG) {
+    applySiteConfig(window.GREEN_EARTH_CONFIG, "config.js");
+    return;
+  }
+  try {
+    const r = await fetch("config.json", { cache: "no-store" });
+    if (r.ok) applySiteConfig(await r.json(), "config.json");
+  } catch (e) { /* no config file — that's fine */ }
+}
+
+const Store = {
+  mode: "local",
+  remoteConfigured: false,
+  lastSync: 0,
+  mine: null,
+  invited: {},          // posts opened via an invite link (private posts visible to us this session)
+  notifications: [],
+  unread: 0,
+
+  async init() {
+    const bases = [];
+    const configured = (SITE.apiBase || "").trim().replace(/\/+$/, "");
+    this.remoteConfigured = Boolean(configured || SITE.problem === "mixed-content");
+    if (configured) bases.push(configured);
+    if (/^https?:$/.test(location.protocol)) bases.push(location.origin.replace(/\/+$/, ""));
+    for (const base of bases) {
+      if (bases.indexOf(base) !== bases.lastIndexOf(base)) continue;
+      try {
+        Api.base = base;
+        const h = await Api.health();
+        if (h && h.ok) {
+          this.mode = "shared";
+          await this.refresh(true);
+          if (Api.token) {
+            try { ME = (await Api.me()).user || null; }
+            catch (e) { ME = null; Api.setToken(""); }
+          }
+          return this.mode;
+        }
+      } catch (e) { /* try the next configured base */ }
+    }
+    this.mode = "local";
+    Api.base = configured || "";
+    return this.mode;
+  },
+
+  requireRemote() {
+    if (this.remoteConfigured && this.mode !== "shared") {
+      throw new Error("The shared server is unavailable. Check apiBase in config.js and try again.");
+    }
+  },
+
+  async refresh(force) {
+    const s = await Api.state();
+    if (!force && s.updatedAt === this.lastSync) return false;
+    this.lastSync = s.updatedAt;
+    DB.users = {};
+    (s.users || []).forEach((u) => { DB.users[u.key] = u; });
+    DB.posts = s.posts || [];
+    DB.cleanups = s.cleanups || [];
+    // keep anything we were invited to see, without duplicating it
+    const have = new Set(DB.posts.map((p) => p.id));
+    Object.values(this.invited).forEach((inv) => {
+      if (inv.post && !have.has(inv.post.id)) DB.posts.push(inv.post);
+      if (inv.cleanup && !DB.cleanups.some((c) => c.id === inv.cleanup.id) && DB.posts.some((p) => p.id === inv.cleanup.postId)) {
+        DB.cleanups.push(inv.cleanup);
+      }
+    });
+    return true;
+  },
+
+  async loadNotifications() {
+    if (this.mode !== "shared" || !ME) { this.notifications = []; this.unread = 0; return false; }
+    try {
+      const r = await Api.notifications();
+      const before = this.unread;
+      this.notifications = r.notifications || [];
+      this.unread = r.unread || 0;
+      return this.unread > before;
+    } catch (e) { return false; }
+  },
+
+  async signup({ username, password, country, area }) {
+    if (this.mode === "shared") {
+      const r = await Api.signup({ username, password, country, area });
+      Api.setToken(r.token);
+      await this.refresh(true);
+      return r.user;
+    }
+    this.requireRemote();
+    const salt = newSalt();
+    const passHash = await hashPassword(password, salt);
+    const key = username.toLowerCase();
+    DB.users[key] = { key, username, salt, passHash, country, area, createdAt: Date.now() };
+    if (!dbSave()) { delete DB.users[key]; throw new Error("This browser could not save the account."); }
+    setSession(key);
+    return DB.users[key];
+  },
+
+  async login({ username, password }) {
+    if (this.mode === "shared") {
+      const r = await Api.login({ username, password });
+      Api.setToken(r.token);
+      await this.refresh(true);
+      return r.user;
+    }
+    this.requireRemote();
+    const user = DB.users[username];
+    if (!user) throw new Error("No account with that username in this browser.");
+    const hash = await hashPassword(password, user.salt);
+    if (hash !== user.passHash) throw new Error("Wrong password.");
+    setSession(user.key);
+    return user;
+  },
+
+  async logout() {
+    if (this.mode === "shared" && Api.token) { try { await Api.logout(); } catch (e) {} }
+    Api.setToken("");
+    setSession(null);
+  },
+
+  async rename(username) {
+    if (this.mode !== "shared") return null;
+    const r = await Api.rename(username);
+    await this.refresh(true);
+    return r.user;
+  },
+
+  async addPost(post) {
+    if (this.mode === "shared") {
+      const r = await Api.addPost(post);
+      await this.refresh(true);
+      return r.post;
+    }
+    this.requireRemote();
+    DB.posts.unshift(post);
+    if (!dbSave()) { DB.posts.shift(); throw new Error("This browser's storage is full."); }
+    return post;
+  },
+
+  async patchPost(id, patch) {
+    if (this.mode === "shared") {
+      const r = await Api.patchPost(id, patch);
+      await this.refresh(true);
+      return r.post;
+    }
+    this.requireRemote();
+    const post = DB.posts.find((x) => x.id === id);
+    if (!post) return null;
+    Object.assign(post, patch);
+    dbSave();
+    return post;
+  },
+
+  async addCleanup(cleanup) {
+    if (this.mode === "shared") {
+      const r = await Api.addCleanup(cleanup);
+      await this.refresh(true);
+      return r.cleanup;
+    }
+    this.requireRemote();
+    DB.cleanups.push(cleanup);
+    dbSave();
+    return cleanup;
+  },
+
+  async patchCleanup(id, patch) {
+    if (this.mode === "shared") {
+      const r = await Api.patchCleanup(id, patch);
+      await this.refresh(true);
+      return r;
+    }
+    this.requireRemote();
+    const cleanup = DB.cleanups.find((x) => x.id === id);
+    if (!cleanup) return null;
+    if (patch.rsvp === "join") {
+      cleanup.rsvps = cleanup.rsvps || [];
+      if (ME && !cleanup.rsvps.some((r) => r.userId === ME.key)) cleanup.rsvps.push({ userId: ME.key, name: ME.username, at: Date.now() });
+    } else if (patch.rsvp === "leave" && ME) {
+      cleanup.rsvps = (cleanup.rsvps || []).filter((r) => r.userId !== ME.key);
+    }
+    if (patch.state === "done") {
+      cleanup.state = "done"; cleanup.doneAt = Date.now();
+      const post = DB.posts.find((x) => x.id === cleanup.postId);
+      if (post && post.status !== "verified") post.status = "cleaned";
+    } else if (patch.state === "cancelled") {
+      DB.cleanups = DB.cleanups.filter((x) => x.id !== id);
+      const post = DB.posts.find((x) => x.id === cleanup.postId);
+      if (post && post.status === "scheduled") post.status = "reported";
+    }
+    dbSave();
+    return { cleanup };
+  },
+};
+
+let deferredInstall = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; });
+window.addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  toast("Green Earth installed", "You can open it from your device’s app menu.");
+});
+
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+async function installApp() {
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches
+    || window.matchMedia("(display-mode: minimal-ui)").matches
+    || window.navigator.standalone === true;
+  if (isStandalone) {
+    toast("Already in app mode", "Green Earth is currently open as an installed app.");
+    return;
+  }
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    try { await deferredInstall.userChoice; } catch (e) {}
+    deferredInstall = null;
+    return;
+  }
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/i.test(ua)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isMac = /Macintosh|Mac OS X/i.test(ua) || navigator.platform === "MacIntel";
+  const isAndroid = /Android/i.test(ua);
+  const isWindows = /Windows/i.test(ua);
+  const title = isIOS ? "Add to Home Screen" : "Install Green Earth";
+  const instructions = isIOS
+    ? "In Safari, tap Share, then “Add to Home Screen”."
+    : isMac
+      ? "In Safari, choose File > Add to Dock. In Chrome or Edge, use the install icon or browser menu."
+      : isAndroid
+        ? "In Chrome, tap the menu, then “Install app” or “Add to Home screen”."
+        : isWindows
+          ? "In Edge or Chrome, use the install icon in the address bar or choose “Install app” from the browser menu."
+          : "Open your browser menu and choose “Install app” / “Add to Home screen”, if available.";
+  toast(title, instructions);
+}
+
+let pollTimer = null;
+function startPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  if (Store.mode !== "shared") return;
+  pollTimer = setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const changed = await Store.refresh();
+      if (changed) renderAll();
+      if (ME) {
+        const known = new Set((Store.notifications || []).map((n) => n.id));
+        const grew = await Store.loadNotifications();
+        updateBell();
+        if (grew) {
+          Store.notifications
+            .filter((n) => !known.has(n.id) && !n.read)
+            .slice(0, 3)
+            .forEach(desktopNotify);
+        }
+      }
+    } catch (e) { /* offline or server restarting — keep the last state */ }
+  }, 8000);
+}
+
+/* ---------- auth overlay + guest browsing ---------- */
+function syncAuthLegal() {
+  const el2 = $("#authLegal");
+  if (!el2) return;
+  el2.innerHTML = Store.mode === "shared"
+    ? "Connected to a shared board. Everyone on this server sees the same reports.<br>No tracking, no street addresses, no public profiles."
+    : Store.remoteConfigured
+      ? "The shared server is unavailable. Sign-in and posting are paused until it reconnects."
+      : "Local preview: accounts and reports stay in this browser.<br>Connect the included server for a shared board.";
+}
+function showAuth(mode) {
+  syncAuthLegal();
+  $("#app").classList.add("hidden");
+  $("#authScreen").classList.remove("hidden");
+  $("#authScreen").classList.remove("as-overlay");
+  switchAuth(mode || "signup");
+  $("#suErr").textContent = "";
+  $("#liErr").textContent = "";
+}
+function openAuth(mode) {
+  showAuth(mode);
+}
+function closeAuth() {
+  $("#authScreen").classList.add("hidden");
+}
+function needAuth(message) {
+  if (ME) return false;
+  toast("Sign in to continue", message || "Create a free account to post, host or join cleanups.", "warn");
+  showAuth("signup");
+  return true;
+}
+function startSession() {
+  if (!ME) { showAuth("signup"); return; }
+  closeAuth();
+  syncAuthLegal();
+  $("#app").classList.remove("hidden");
+  $("#navName").textContent = ME.username;
+  $("#navAvatar").textContent = initials(ME.username);
+  if (ME.country) $("#rpCountry").value = ME.country;
+  $("#rpArea").value = ME.area || "";
+  renderAll();
+  setTimeout(() => MapView.init(), 40);
+  if (ME || DB.settings.alertsOn) startProximityWatch();
+  updateBell();
+  if (ME && pendingInviteToken) {
+    const t = pendingInviteToken;
+    pendingInviteToken = null;
+    setTimeout(() => showInvite(t), 250);
+  }
+  if (ME && pendingInviteJoin) {
+    const id = pendingInviteJoin;
+    pendingInviteJoin = null;
+    setTimeout(() => joinSafetyModal(id), 250);
+  }
+  if (ME && Store.mode === "shared") {
+    Store.loadNotifications().then(() => updateBell()).catch(() => {});
+  }
+  startPolling();
+}
+
+async function doSignup(e) {
+  e.preventDefault();
+  const err = $("#suErr"); err.textContent = "";
+  const username = $("#suUser").value.trim();
+  const pass = $("#suPass").value;
+  const country = $("#suCountry").value;
+  const area = $("#suArea").value.trim();
+  const v = validateUsername(username);
+  if (v) { err.textContent = v; return; }
+  const nameIssue = usernameProblem(username);
+  if (nameIssue) { err.textContent = nameIssue; $("#suUserHint").style.color = "#a8321d"; return; }
+  if (Store.mode === "local" && usernameTaken(username)) {
+    err.textContent = "That username is already taken — try another one.";
+    $("#suUserHint").style.color = "#a8321d";
+    return;
+  }
+  if (pass.length < 8) { err.textContent = "Password must be at least 8 characters."; return; }
+  if (!country) { err.textContent = "Choose your country."; return; }
+  if (area.length < 2) { err.textContent = "Add your area or region (e.g. the district, not your street)."; return; }
+
+  const btn = $("#btnSignup"); btn.disabled = true; btn.textContent = "Creating…";
+  try {
+    ME = await Store.signup({ username, password: pass, country, area });
+    startSession();
+    Store.loadNotifications().then(updateBell).catch(() => {});
+    renderModeBanner();
+    toast("Account created", `Welcome, ${ME.username}. Area set to ${area}, ${country}.`);
+  } catch (ex) {
+    err.textContent = ex.message || "Could not create the account.";
+  } finally {
+    btn.disabled = false; btn.textContent = "Create account";
+  }
+}
+
+async function doLogin(e) {
+  e.preventDefault();
+  const err = $("#liErr"); err.textContent = "";
+  const username = $("#liUser").value.trim().replace(/^@+/, "").toLowerCase();
+  const pass = $("#liPass").value;
+  const btn = $("#btnLogin"); btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    ME = await Store.login({ username, password: pass });
+    startSession();
+    if (Store.mode === "shared") setSession(ME.key);
+    toast("Welcome back", `${ME.username} · ${ME.area}, ${ME.country}`);
+  } catch (ex) {
+    err.textContent = ex.message || "Could not sign in.";
+  } finally { btn.disabled = false; btn.textContent = "Log in"; }
+}
+
+async function logout() {
+  await Store.logout();
+  ME = null;
+  if (Store.mode === "shared") { try { await Store.refresh(true); } catch (e) {} }
+  showAuth("login");
+  $("#liUser").value = ""; $("#liPass").value = "";
+}
+
+/* =========================================================
+   MAP — Google Maps when a key is set, Leaflet/OSM otherwise
+   ========================================================= */
+const MapView = {
+  driver: null, map: null, ready: false, failedKey: false,
+  markers: [], circles: [], meMarker: null, iw: null,
+  pickMode: false, pickCb: null, me: null, lastPins: [],
+
+  async init() {
+    if (this.ready) { this.render(); return; }
+    const container = $("#map");
+    if (!container) return;
+    const key = (SITE.gmapsKey || "").trim();
+    if (key && !this.failedKey) {
+      try {
+        await loadGoogleMaps(key);
+        this.initGoogle();
+        return;
+      } catch (e) {
+        this.failedKey = true;
+        console.warn("Google Maps unavailable:", e.message);
+        toast("Google Maps could not load", "Falling back to the open OpenStreetMap view. Check your key in Settings → Map.", "warn");
+      }
+    }
+    try {
+      await loadLeaflet();
+      this.initLeaflet();
+    } catch (e) {
+      this.showFallback();
+    }
+  },
+
+  showFallback(msg) {
+    const fb = $("#mapFallback");
+    fb.classList.remove("hidden");
+    fb.innerHTML = "";
+    fb.append(el("div", {},
+      el("h3", { style: "margin:10px 0 6px;font-size:17px" }, "Map could not load"),
+      el("p", { style: "color:var(--muted);font-size:13.5px;max-width:44ch;margin:0 auto" },
+        msg || "No map provider was reachable. Reports still work — open the Feed tab to browse them."),
+      el("button", { class: "btn btn-ghost btn-sm", style: "margin-top:14px", onclick: () => openSettings() }, "Add a Google Maps key")));
+  },
+
+  /* ---------- Google ---------- */
+  initGoogle() {
+    const m = new google.maps.Map($("#map"), {
+      center: { lat: 24, lng: 8 }, zoom: 2, minZoom: 2,
+      backgroundColor: "#e6e3da", clickableIcons: false,
+      streetViewControl: false, mapTypeControl: false, fullscreenControl: false,
+      zoomControl: false, gestureHandling: "greedy",
+      styles: MAP_STYLE,
+    });
+    this.driver = "google"; this.map = m;
+    this.iw = new google.maps.InfoWindow({ maxWidth: 280 });
+    m.addListener("click", (e) => { if (this.pickMode && this.pickCb) this.pickCb(e.latLng.lat(), e.latLng.lng()); });
+    this.ready = true; this.render(); this.renderUser();
+  },
+
+  /* ---------- Leaflet ---------- */
+  initLeaflet() {
+    const m = L.map("map", { worldCopyJump: true, minZoom: 2, zoomControl: false, attributionControl: true })
+      .setView([24, 8], 2);
+    L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16, maxNativeZoom: 16,
+      attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+    }).addTo(m);
+    this.driver = "leaflet"; this.map = m;
+    m.on("click", (e) => { if (this.pickMode && this.pickCb) this.pickCb(e.latlng.lat, e.latlng.lng); });
+    this.ready = true; this.render(); this.renderUser();
+  },
+
+  clear() {
+    if (this.driver === "google") {
+      this.markers.forEach((m) => m.setMap(null));
+      this.circles.forEach((c) => c.setMap(null));
+    } else if (this.driver === "leaflet") {
+      this.markers.forEach((m) => this.map.removeLayer(m));
+      this.circles.forEach((c) => this.map.removeLayer(c));
+    }
+    this.markers = []; this.circles = [];
+  },
+
+  setPins(pins) {
+    const sig = JSON.stringify(pins || []);
+    this.lastPins = pins || [];
+    if (sig === this._pinSig && this.ready) return;
+    this._pinSig = sig;
+    this.render();
+  },
+
+  render() {
+    if (!this.ready) return;
+    this.clear();
+    const pins = this.lastPins;
+    for (const p of pins) {
+      const st = STATUS[p.status] || STATUS.reported;
+      const html = `<div class="pin" style="background:${st.color}"><i>${st.icon}</i></div>`;
+      if (this.driver === "google") {
+        const mk = new google.maps.Marker({
+          position: { lat: p.lat, lng: p.lng }, map: this.map, title: p.title,
+          icon: { url: pinSVG(st.color, st.icon), scaledSize: new google.maps.Size(28, 28), anchor: new google.maps.Point(14, 14) },
+        });
+        mk.addListener("click", () => this.openInfo(p));
+        this.markers.push(mk);
+        this.circles.push(new google.maps.Circle({
+          center: { lat: p.lat, lng: p.lng }, radius: 850, map: this.map,
+          strokeColor: st.color, strokeOpacity: .5, strokeWeight: 1, fillColor: st.color, fillOpacity: .08,
+        }));
+      } else {
+        const ic = L.divIcon({ className: "", html, iconSize: [26, 26], iconAnchor: [13, 13] });
+        const mk = L.marker([p.lat, p.lng], { icon: ic, title: p.title }).addTo(this.map);
+        mk.on("click", () => this.openInfo(p));
+        mk.bindTooltip(esc(p.title), { direction: "top", offset: [0, -14] });
+        this.markers.push(mk);
+        this.circles.push(L.circle([p.lat, p.lng], {
+          radius: 850, color: st.color, weight: 1, opacity: .55, fillColor: st.color, fillOpacity: .08,
+        }).addTo(this.map));
+      }
+    }
+    this.renderUser();
+  },
+
+  openInfo(p) {
+    const wrap = el("div", { style: "font-family:var(--sans);color:#1d2620;min-width:190px" },
+      el("div", { style: `font-size:12.5px;font-weight:600;color:${(STATUS[p.status] || STATUS.reported).color}` }, (STATUS[p.status] || STATUS.reported).label),
+      el("div", { style: "font-family:var(--serif);font-size:16px;font-weight:600;margin:4px 0 3px;line-height:1.3" }, p.title),
+      el("div", { style: "font-size:13px;color:#5b655d" }, `${p.area}, ${p.country}`),
+      el("div", { style: "font-size:12px;color:#7b847b;margin-top:5px" }, "Approximate area · ~1 km"),
+      el("button", {
+        style: "margin-top:9px;width:100%;padding:8px;border-radius:6px;background:#2e5e3e;color:#fff;font-weight:600;font-size:13px",
+        onclick: () => { if (this.iw) this.iw.close(); if (this.driver === "leaflet") this.map.closePopup(); openPost(p.id); },
+      }, "Open report"));
+    if (this.driver === "google") this.iw.setContent(wrap), this.iw.setPosition({ lat: p.lat, lng: p.lng }), this.iw.open(this.map);
+    else L.popup({ closeButton: true, offset: [0, -12] }).setLatLng([p.lat, p.lng]).setContent(wrap).openOn(this.map);
+  },
+
+  renderUser() {
+    if (!this.ready || !this.me) return;
+    const { lat, lng } = this.me;
+    if (this.driver === "google") {
+      if (!this.meMarker) {
+        this.meMarker = new google.maps.Marker({
+          position: { lat, lng }, map: this.map, title: "You (private)", zIndex: 999,
+          icon: { path: google.maps.SymbolPath.CIRCLE, scale: 7, fillColor: "#1d2620", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 },
+        });
+      } else { this.meMarker.setPosition({ lat, lng }); this.meMarker.setMap(this.map); }
+    } else {
+      if (!this.meMarker) {
+        this.meMarker = L.marker([lat, lng], {
+          icon: L.divIcon({ className: "", html: '<div class="pin me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }),
+          zIndexOffset: 1000, title: "You (private)",
+        }).addTo(this.map);
+      } else this.meMarker.setLatLng([lat, lng]);
+    }
+  },
+
+  centerOn(lat, lng, zoom = 14) {
+    if (!this.ready) return;
+    if (this.driver === "google") { this.map.setCenter({ lat, lng }); this.map.setZoom(zoom); }
+    else this.map.setView([lat, lng], zoom);
+  },
+
+  fit(pins) {
+    if (!this.ready) return;
+    const list = pins && pins.length ? pins : this.lastPins;
+    if (!list.length) { this.centerOn(24, 8, 2); return; }
+    if (list.length === 1) { this.centerOn(list[0].lat, list[0].lng, 13); return; }
+    if (this.driver === "google") {
+      const b = new google.maps.LatLngBounds();
+      list.forEach((p) => b.extend({ lat: p.lat, lng: p.lng }));
+      this.map.fitBounds(b, 60);
+    } else {
+      this.map.fitBounds(L.latLngBounds(list.map((p) => [p.lat, p.lng])), { padding: [50, 50] });
+    }
+  },
+
+  zoom(delta) {
+    if (!this.ready) return;
+    if (this.driver === "google") this.map.setZoom(clamp(this.map.getZoom() + delta, 2, 19));
+    else this.map.setZoom(clamp(this.map.getZoom() + delta, 2, 19));
+  },
+
+  setPickMode(on, cb) {
+    this.pickMode = on; this.pickCb = on ? cb : null;
+    $("#mapPickHint").style.display = on ? "block" : "none";
+    if (this.driver === "google") this.map.setOptions({ draggableCursor: on ? "crosshair" : "" });
+    else if (this.driver === "leaflet") this.map.getContainer().style.cursor = on ? "crosshair" : "";
+  },
+};
+
+function pinSVG(color, glyph) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+    <circle cx="14" cy="14" r="11.5" fill="${color}" stroke="#fff" stroke-width="3"/>
+    <text x="14" y="18.5" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#fff">${glyph}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+const MAP_STYLE = [
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+];
+
+/* ---------- script loaders ---------- */
+let gmapsPromise = null;
+function loadGoogleMaps(key) {
+  if (window.google && window.google.maps) return Promise.resolve();
+  if (gmapsPromise) return gmapsPromise;
+  gmapsPromise = new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("Google Maps timed out")), 11000);
+    window.__cmGmapsReady = () => { clearTimeout(t); resolve(); };
+    window.gm_authFailure = () => { clearTimeout(t); reject(new Error("Google Maps rejected the API key")); };
+    const s = document.createElement("script");
+    s.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(key) + "&v=weekly&callback=__cmGmapsReady";
+    s.async = true; s.defer = true;
+    s.onerror = () => { clearTimeout(t); reject(new Error("Could not reach Google Maps")); };
+    document.head.append(s);
+  });
+  gmapsPromise.catch(() => { gmapsPromise = null; });
+  return gmapsPromise;
+}
+
+let leafletPromise = null;
+function loadLeaflet() {
+  if (window.L && window.L.map) return Promise.resolve();
+  if (leafletPromise) return leafletPromise;
+  leafletPromise = new Promise((resolve, reject) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    document.head.append(css);
+    const s = document.createElement("script");
+    s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    s.async = true;
+    s.onload = () => (window.L ? resolve() : reject(new Error("Leaflet missing")));
+    s.onerror = () => reject(new Error("Could not reach the map tiles"));
+    document.head.append(s);
+    setTimeout(() => { if (!window.L) reject(new Error("Map timed out")); }, 9000);
+  });
+  leafletPromise.catch(() => { leafletPromise = null; });
+  return leafletPromise;
+}
+
+/* =========================================================
+   AREA ALERTS + PRIVATE LOCATION TRACKING
+   ========================================================= */
+const ALERT_RADIUS = 2500; // metres
+let watchId = null, lastFix = null, lastNotified = {};
+
+function alertSeenKey(cid) { return "cleanmap.seen." + cid; }
+
+function notify(title, body, dataCid) {
+  toast(title, body, "warn", 9000);
+  if ("Notification" in window && Notification.permission === "granted") {
+    try {
+      const n = new Notification(title, { body, tag: dataCid || title, icon: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#2e5e3e"/></svg>') });
+      n.onclick = () => { window.focus(); if (dataCid) openCleanupByPost(DB.cleanups.find(c=>c.id===dataCid)?.postId); n.close(); };
+    } catch (e) {}
+  }
+  if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+}
+
+function checkProximity(lat, lng) {
+  if (!ME) return;
+  const now = Date.now();
+  for (const c of DB.cleanups) {
+    if (c.state === "done") continue;
+    const post = DB.posts.find((p) => p.id === c.postId);
+    if (!post) continue;
+    const d = haversine(lat, lng, post.lat, post.lng);
+    if (d > ALERT_RADIUS) continue;
+    const key = c.id;
+    if (lastNotified[key] && now - lastNotified[key] < 1000 * 60 * 60 * 12) continue;
+    lastNotified[key] = now;
+    notify("You’re in a cleanup area", `${post.area}: “${post.title}” — cleanup ${whenLabel(c)}. Open Cleanups to join.`, c.id);
+  }
+}
+
+function startProximityWatch() {
+  if (!("geolocation" in navigator)) return;
+  if (watchId !== null) return;
+  watchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      lastFix = { lat, lng };
+      MapView.me = { lat, lng };
+      MapView.renderUser();
+      if (DB.settings.alertsOn) checkProximity(lat, lng);
+    },
+    (err) => console.warn("geolocation:", err.message),
+    { enableHighAccuracy: false, maximumAge: 60000, timeout: 20000 }
+  );
+}
+
+function locateMe(opts = {}) {
+  if (!("geolocation" in navigator)) { toast("No location support", "This browser cannot share your position.", "err"); return Promise.reject(); }
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        lastFix = { lat, lng };
+        MapView.me = { lat, lng };
+        MapView.renderUser();
+        if (opts.center !== false) MapView.centerOn(lat, lng, 13);
+        if (DB.settings.alertsOn) checkProximity(lat, lng);
+        resolve({ lat, lng });
+      },
+      (err) => {
+        const msg = err.code === 1 ? "Location permission was blocked. You can still pick the area on the map."
+          : "Could not get your position. Pick the area on the map instead.";
+        toast("Location unavailable", msg, "err");
+        reject(err);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+    );
+  });
+}
+/* =========================================================
+   RENDERING
+   ========================================================= */
+/* ---------- notifications ---------- */
+const NOTIF_ICON = {
+  cleanup_hosted: "cal", rsvp: "user", awaiting_check: "search", verified: "check", rejected: "alert", invite: "link",
+};
+function updateBell() {
+  const b = $("#btnBell"), badge = $("#bellBadge");
+  if (!b || !badge) return;
+  const n = Store.unread || 0;
+  badge.hidden = n <= 0;
+  badge.textContent = n > 99 ? "99+" : String(n);
+  b.classList.toggle("on", n > 0);
+}
+
+function notificationRow(n) {
+  const row = el("div", { class: "n-item" + (n.read ? "" : " unread") },
+    el("div", { class: "n-ico" }, ico(NOTIF_ICON[n.type] || "bell")),
+    el("div", { class: "n-main" },
+      el("b", {}, n.title),
+      n.body ? el("span", {}, n.body) : null,
+      el("div", { class: "n-time" }, timeAgo(n.createdAt))));
+  row.addEventListener("click", async () => {
+    if (!ME) return;
+    try { await Api.markRead([n.id]); } catch (e) {}
+    n.read = true;
+    Store.unread = Math.max(0, (Store.unread || 1) - 1);
+    updateBell();
+    if (n.postId) {
+      closeModal();
+      if (DB.posts.some((p) => p.id === n.postId)) openPost(n.postId);
+      else go("feed");
+    }
+  });
+  return row;
+}
+
+async function openNotifications() {
+  if (Store.mode !== "shared") {
+    modal(el("div", {},
+      modalHead("Notifications", "Only available on a shared board."),
+      el("div", { class: "banner amber" },
+        el("div", {}, "Notifications tell you when someone joins or finishes your cleanup. They need the sync server so there is somebody else to notify.")),
+      el("div", { class: "modal-foot" }, el("button", { class: "btn btn-primary", onclick: closeModal }, "Got it"))));
+    return;
+  }
+  if (needAuth("Sign in to see your notifications.")) return;
+  await Store.loadNotifications();
+  updateBell();
+
+  const body = el("div", {},
+    modalHead("Notifications", Store.unread ? Store.unread + " unread" : "You’re all caught up."),
+    el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" },
+      el("button", {
+        class: "btn btn-ghost btn-sm", onclick: async () => {
+          try { await Api.markRead(); } catch (e) {}
+          Store.notifications.forEach((n) => (n.read = true));
+          Store.unread = 0; updateBell(); closeModal(); openNotifications();
+        },
+      }, "Mark all as read"),
+      el("button", { class: "btn btn-ghost btn-sm", onclick: enableDesktopNotifications }, "Desktop alerts")),
+    Store.notifications.length
+      ? el("div", {}, ...Store.notifications.map(notificationRow))
+      : el("div", { class: "empty", style: "padding:34px" },
+          el("h3", {}, "Nothing yet"),
+          el("p", {}, "You’ll hear about cleanups on your reports, people joining your cleanups, and checks on areas you cleaned.")),
+    el("div", { class: "modal-foot" }, el("button", { class: "btn btn-ghost", onclick: closeModal }, "Close")));
+  modal(body);
+}
+
+async function enableDesktopNotifications() {
+  if (!("Notification" in window)) { toast("Not supported", "This browser can’t show desktop notifications.", "warn"); return; }
+  if (Notification.permission === "granted") { toast("Desktop alerts are on", "You’ll get a popup for new activity while the app is open."); return; }
+  const p = await Notification.requestPermission();
+  if (p === "granted") toast("Desktop alerts are on", "You’ll get a popup for new activity while the app is open.");
+  else toast("Alerts blocked", "Allow notifications for this site in your browser settings.", "warn");
+}
+
+function desktopNotify(n) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const note = new Notification(n.title, {
+      body: n.body || "",
+      tag: n.id,
+      icon: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="14" fill="#2e5e3e"/><path d="M32 52s-16-12-16-25a16 16 0 1 1 32 0c0 13-16 25-16 25Z" fill="#f3efe6"/></svg>'),
+    });
+    note.onclick = () => {
+      window.focus();
+      if (n.postId) { if (DB.posts.some((p) => p.id === n.postId)) openPost(n.postId); else go("feed"); }
+      note.close();
+    };
+  } catch (e) {}
+}
+
+function renderModeBanner() {
+  const b = $("#modeBanner");
+  if (!b) return;
+  b.textContent = "";
+  b.hidden = false;
+  if (Store.mode === "shared") {
+    b.className = "banner";
+    b.append(el("div", {}, el("b", {}, "Shared board"), " — everyone using this app sees the same reports and cleanups."));
+  } else if (Store.remoteConfigured) {
+    b.className = "banner amber";
+    b.append(SITE.problem === "mixed-content"
+      ? el("div", {}, el("b", {}, "Sync server blocked"), " — config.js points at an http:// address, but this site is https://. Use the server’s https:// address.")
+      : el("div", {}, el("b", {}, "Shared server unavailable"), " — accounts and posting are paused so changes aren’t saved only on this device. Check the API address in config.js and try again."));
+  } else {
+    b.className = "banner amber";
+    b.append(SITE.problem === "mixed-content"
+        ? el("div", {}, el("b", {}, "Sync server blocked"), " — config.js points at an http:// address, but this site is https://, so the browser refuses to call it. Use an https:// address (or host the API on this same domain).")
+        : el("div", {}, el("b", {}, "Local preview"), " — reports are saved only in this browser. Deploy the site and included server together with the Render Blueprint for a shared board."));
+  }
+}
+
+function renderAll() {
+  renderModeBanner();
+  renderMapPins();
+  renderFeed();
+  renderCleanups();
+  renderProfile();
+  renderAreaDatalist();
+  renderFilters();
+}
+
+function renderAreaDatalist() {
+  const dl = $("#areaList");
+  dl.textContent = "";
+  const seen = new Set();
+  for (const p of DB.posts) {
+    const k = p.area + "|" + p.country;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    dl.append(el("option", { value: p.area, label: `${p.area}, ${p.country}` }));
+  }
+  for (const u of Object.values(DB.users)) {
+    if (u.area) dl.append(el("option", { value: u.area, label: `${u.area}, ${u.country}` }));
+  }
+}
+
+function renderFilters() {
+  const country = $("#mapCountryFilter").value;
+  const countries = [...new Set(DB.posts.map((p) => p.country))].sort();
+  const sel = $("#mapCountryFilter");
+  const keep = sel.value;
+  sel.textContent = "";
+  sel.append(el("option", { value: "" }, "All countries"));
+  countries.forEach((c) => sel.append(el("option", { value: c, text: c })));
+  sel.value = countries.includes(keep) ? keep : "";
+}
+
+function pinsForMap() {
+  const country = $("#mapCountryFilter").value;
+  return DB.posts
+    .filter((p) => !country || p.country === country)
+    .map((p) => ({
+      id: p.id, lat: p.lat, lng: p.lng, country: p.country, area: p.area,
+      title: p.title, status: postStatus(p),
+    }));
+}
+
+function renderMapPins() {
+  const pins = pinsForMap();
+  $("#mapCount").textContent = pins.length + (pins.length === 1 ? " report" : " reports");
+  MapView.setPins(pins);
+}
+
+function timeAgo(ts) {
+  const s = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60); if (m < 60) return m + "m ago";
+  const h = Math.floor(m / 60); if (h < 24) return h + "h ago";
+  const d = Math.floor(h / 24); if (d < 30) return d + "d ago";
+  return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+let feedFilter = "all", feedSort = "new";
+function renderFeed() {
+  const grid = $("#feedGrid");
+  grid.textContent = "";
+  let posts = DB.posts.slice();
+  if (feedFilter !== "all") posts = posts.filter((p) => postStatus(p) === feedFilter);
+  if (feedSort === "new") posts.sort((a, b) => b.createdAt - a.createdAt);
+  else if (feedSort === "old") posts.sort((a, b) => a.createdAt - b.createdAt);
+  else posts.sort((a, b) => (b.support || []).length - (a.support || []).length);
+
+  $("#feedEmpty").classList.toggle("hidden", posts.length > 0);
+  for (const p of posts) grid.append(buildCard(p));
+  $$("#feedFilters .chipf").forEach((b) => b.classList.toggle("active", b.dataset.f === feedFilter));
+}
+
+function buildCard(p) {
+  const st = postStatus(p);
+  const s = STATUS[st];
+  const cl = activeCleanup(p.id);
+  const mine = ME && p.authorId === ME.key;
+  const supported = ME && (p.support || []).includes(ME.key);
+
+  const card = el("article", { class: "card" },
+    el("div", { class: "card-img" },
+      el("img", { src: p.photo, alt: "Reported pollution in " + p.area, loading: "lazy" }),
+      el("span", { class: "badge " + s.bg, text: s.label })),
+    el("div", { class: "card-body" },
+      el("h3", { class: "card-title", text: p.title }),
+      el("div", { class: "meta" },
+        el("span", { text: p.area + ", " + p.country }),
+        el("i", { class: "sep" }), el("span", { text: p.category }),
+        p.visibility === "private" ? el("span", { class: "pill amber" }, "Private link") : null,
+        p.hidden ? el("span", { class: "pill amber" }, "Hidden") : null,
+        el("i", { class: "sep" }), el("span", { text: timeAgo(p.createdAt) })),
+      el("div", { class: "card-foot" },
+        el("button", { class: "btn btn-ghost btn-sm", onclick: () => openPost(p.id) }, "Open"),
+        st !== "verified" && !cl
+          ? el("button", { class: "btn btn-primary btn-sm", onclick: () => hostCleanupModal(p.id) }, "Host cleanup")
+          : cl
+            ? el("button", { class: "btn btn-primary btn-sm", onclick: () => joinSafetyModal(cl.id) }, isJoined(cl) ? "You’re going" : "Join cleanup")
+            : el("span", { class: "pill green" }, "Area verified clean"),
+        el("span", { style: "flex:1" }),
+        el("button", {
+          class: "btn btn-quiet btn-sm", title: "I see this too",
+          onclick: () => toggleSupport(p.id),
+        }, ico("eye"), String((p.support || []).length || "")),
+      ),
+      mine ? el("div", { class: "pill amber", style: "align-self:flex-start" }, "Your report")
+           : (p.demo ? el("div", { class: "pill", style: "align-self:flex-start" }, "Sample data") : null)));
+  return card;
+}
+
+function openReportDialog(postId) {
+  if (needAuth("Sign in to report content.")) return;
+  const reasons = ["Inappropriate photo", "Offensive or hateful content", "Spam or advertising", "Not a real place report", "Something else"];
+  const sel = el("select", { class: "input", id: "reportReason" }, ...reasons.map((r) => el("option", { value: r }, r)));
+  const err = el("div", { class: "err" });
+  const body = el("div", {},
+    modalHead("Report this post", "Reports from three people hide the post automatically."),
+    el("div", { class: "banner amber" },
+      el("div", {}, "Only report content that is genuinely inappropriate. False reports are just as harmful as the content itself.")),
+    el("div", { class: "field" }, el("label", { for: "reportReason" }, "Why are you reporting it?"), sel),
+    err,
+    el("div", { class: "modal-foot" },
+      el("button", { class: "btn btn-ghost", onclick: closeModal }, "Cancel"),
+      el("button", { class: "btn btn-danger", onclick: async () => {
+        try {
+          const r = await Api.reportPost(postId, sel.value);
+          closeModal();
+          toast("Report sent", r.hidden ? "This post is now hidden from the map." : "Thanks — moderators will see it. It hides automatically after 3 reports.");
+          try { await Store.refresh(true); renderAll(); } catch (e) {}
+        } catch (ex) { err.textContent = ex.message || "Could not send the report."; }
+      } }, "Send report")));
+  modal(body);
+}
+
+async function toggleSupport(id) {
+  if (needAuth("Sign in to flag that you see this too.")) return;
+  const p = DB.posts.find((x) => x.id === id); if (!p) return;
+  const next = (p.support || []).slice();
+  const i = next.indexOf(ME.key);
+  if (i >= 0) next.splice(i, 1); else next.push(ME.key);
+  try {
+    await Store.patchPost(id, { support: next });
+    renderFeed();
+    if (openModal && $("#detailPostId") && $("#detailPostId").value === id) openPost(id, true);
+  } catch (ex) {
+    toast("Could not save that", ex.message, "err");
+  }
+}
+
+/* =========================================================
+   REPORT CREATION
+   ========================================================= */
+let pendingPhoto = null;
+let pendingCoords = null;
+let pendingVisibility = "public";
+let pendingInviteJoin = null;
+let pendingInviteToken = null;
+
+async function readPhoto(file) {
+  if (!file) return null;
+  if (!/^image\//.test(file.type)) throw new Error("That file is not an image.");
+  const dataUrl = await new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(fr.result);
+    fr.onerror = () => rej(new Error("Could not read that file."));
+    fr.readAsDataURL(file);
+  });
+  const img = await new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im); im.onerror = () => rej(new Error("Could not decode that image."));
+    im.src = dataUrl;
+  });
+  const max = 1000;
+  const ratio = Math.min(1, max / Math.max(img.width, img.height));
+  const w = Math.round(img.width * ratio), h = Math.round(img.height * ratio);
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d");
+  ctx.drawImage(img, 0, 0, w, h);
+  const safety = checkImageSafety(cv);
+  return { dataUrl: cv.toDataURL("image/jpeg", 0.72), safety };
+}
+
+async function geocodeArea(area, country) {
+  const q = encodeURIComponent(`${area}, ${country}`);
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(url, { headers: { Accept: "application/json" }, signal: ctl.signal });
+    if (!r.ok) throw new Error("geocoder " + r.status);
+    const j = await r.json();
+    if (!Array.isArray(j) || !j.length) return null;
+    return { lat: parseFloat(j[0].lat), lng: parseFloat(j[0].lon) };
+  } catch (e) { return null; }
+  finally { clearTimeout(t); }
+}
+
+function setCoords(lat, lng, label) {
+  pendingCoords = snapArea(lat, lng);
+  const g = $("#geoStatus");
+  g.style.color = "var(--mint)";
+  g.textContent = label || `Area pinned (~${pendingCoords.lat.toFixed(2)}, ${pendingCoords.lng.toFixed(2)}) — rounded to a ~1 km square.`;
+}
+
+function inviteLink(token) {
+  return location.origin + location.pathname + "?invite=" + encodeURIComponent(token);
+}
+
+function openSharingHelp() {
+  const body = el("div", {},
+    modalHead("Private links need a shared board", "Right now this copy of Green Earth only has this browser’s storage, so a link would open an empty page for anyone else."),
+    el("div", { class: "banner amber" }, el("div", {}, "Start the sync server that ships with the app — it stores the board in a file, no database needed.")),
+    el("div", { class: "field" },
+      el("label", {}, "1 · Start it (from the app folder)"),
+      el("div", { class: "invite-box" }, el("code", {}, "docker compose up -d --build"),
+        el("button", { class: "btn btn-ghost btn-sm", onclick: async () => {
+          const ok = await copyText("docker compose up -d --build");
+          toast(ok ? "Copied" : "Copy manually", ok ? "" : "docker compose up -d --build");
+        } }, "Copy")),
+      el("div", { class: "invite-box", style: "margin-top:6px" }, el("code", {}, "cd self-host && node server.js"),
+        el("button", { class: "btn btn-ghost btn-sm", onclick: async () => {
+          const ok = await copyText("cd self-host && node server.js");
+          toast(ok ? "Copied" : "Copy manually", ok ? "" : "cd self-host && node server.js");
+        } }, "Copy"))),
+    el("div", { class: "field" },
+      el("label", {}, "2 · Open the app from that server"),
+      el("div", { class: "hint" }, "Use http://localhost:3000 — links then start with http:// instead of file://, so other people can open them.")),
+    el("div", { class: "field" },
+      el("label", {}, "3 · Let others reach it"),
+      el("ul", { class: "safety-list" },
+        el("li", {}, "Same Wi-Fi: use your computer’s local address, e.g. http://192.168.1.20:3000"),
+        el("li", {}, "Easiest internet setup: deploy the project’s render.yaml Blueprint. It hosts the website and shared server together; use the URL Render gives you."),
+        el("li", {}, "GitHub Pages alone only saves data in each visitor’s browser."))),
+    el("div", { class: "modal-foot" },
+      el("button", { class: "btn btn-ghost", onclick: closeModal }, "Close"),
+      el("button", { class: "btn btn-primary", onclick: () => { closeModal(); openSettings(); } }, "Open sharing settings")));
+  modal(body);
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    try {
+      const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text;
+      document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
+      return true;
+    } catch (e2) { return false; }
+  }
+}
+
+function openShareModal(post) {
+  const link = inviteLink(post.shareToken);
+  const body = el("div", {},
+    modalHead("Private report created", "Only people with this link can open it."),
+    el("div", { class: "privacy-box" },
+      el("svg", { width: "17", height: "17", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2" },
+        el("path", { d: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" }),
+        el("path", { d: "M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" })),
+      el("div", {}, el("b", {}, "Link-only"), " — this report is not on the public map. Send this link to the people you want to invite; they can view it and join the cleanup.")),
+    el("div", { class: "invite-box" }, el("code", {}, link),
+      el("button", { class: "btn btn-ghost btn-sm", onclick: async () => {
+        const ok = await copyText(link);
+        toast(ok ? "Link copied" : "Copy failed", ok ? "Paste it anywhere to invite someone." : "Select the link and copy it manually.", ok ? "ok" : "err");
+      } }, "Copy")),
+    el("div", { style: "display:flex;gap:8px;margin-top:12px;flex-wrap:wrap" },
+      el("button", { class: "btn btn-primary btn-sm", onclick: async () => {
+        if (navigator.share) {
+          try { await navigator.share({ title: "Join this cleanup", text: post.title, url: link }); } catch (e) {}
+        } else {
+          const ok = await copyText(link);
+          toast(ok ? "Link copied" : "Copy the link manually", link);
+        }
+      } }, "Share invite"),
+      el("button", { class: "btn btn-ghost btn-sm", onclick: () => { closeModal(); openPost(post.id); } }, "Open report")),
+    el("p", { class: "hint", style: "margin-top:12px" }, "Anyone with the link can see the area, photo and status — nobody can see exact coordinates or your position."));
+  modal(body);
+}
+
+async function showInvite(token) {
+  try {
+    const r = await Api.invite(token);
+    Store.invited[r.post.id] = { post: r.post, cleanup: r.cleanup };
+    if (!DB.posts.some((p) => p.id === r.post.id)) DB.posts.push(r.post);
+    if (r.cleanup && !DB.cleanups.some((c) => c.id === r.cleanup.id)) DB.cleanups.push(r.cleanup);
+    renderAll();
+
+    const post = r.post, cleanup = r.cleanup;
+    const st = STATUS[post.status] || STATUS.reported;
+    const body = el("div", {},
+      modalHead("You’re invited", "Someone shared a cleanup with you."),
+      el("img", { src: post.photo, alt: "", style: "width:100%;border-radius:8px;border:1px solid var(--line);margin-bottom:14px;max-height:240px;object-fit:cover" }),
+      el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px" },
+        el("span", { class: "badge " + st.bg, style: "position:static", text: st.label }),
+        el("span", { class: "pill", text: post.category }),
+        el("span", { class: "pill", text: "Invite only" })),
+      el("h2", { style: "font-size:18px;margin:0 0 6px;letter-spacing:-.02em" }, post.title),
+      el("div", { class: "meta", style: "margin-bottom:12px" },
+        el("span", { text: post.area + ", " + post.country }), el("i", { class: "sep" }),
+        el("span", { text: "by @" + post.authorName })),
+      cleanup
+        ? el("div", { style: "background:#e9efe4;border:1px solid #c5d4c0;border-radius:8px;padding:14px" },
+            el("div", { style: "font-size:12.5px;font-weight:600;color:#2e5e3e" }, "Cleanup"),
+            el("div", { style: "font-weight:600;font-size:15px;margin-top:3px" }, whenLabel(cleanup)),
+            el("div", { style: "font-size:12.5px;color:var(--muted);margin-top:3px" }, "@" + cleanup.hostName + " · meet at " + cleanup.meetNote + " · " + (cleanup.rsvps || []).length + " going"))
+        : el("div", { class: "banner amber" }, el("div", {}, "No cleanup has been scheduled yet — you can host one once you’re signed in.")),
+      el("div", { class: "modal-foot" },
+        el("button", { class: "btn btn-ghost", onclick: closeModal }, "Close"),
+        cleanup
+          ? el("button", { class: "btn btn-primary", onclick: () => {
+              if (!ME) { pendingInviteJoin = cleanup.id; openAuth("signup"); return; }
+              closeModal(); joinSafetyModal(cleanup.id);
+            } }, ME ? "Join this cleanup" : "Sign in to join")
+          : el("button", { class: "btn btn-primary", onclick: () => { if (!ME) { openAuth("signup"); return; } closeModal(); hostCleanupModal(post.id); } }, "Host a cleanup")));
+    modal(body);
+  } catch (e) {
+    toast("Invite not valid", e.message || "This link may have expired.", "err");
+  }
+}
+
+async function submitReport(e) {
+  e.preventDefault();
+  if (needAuth("Sign in to post a report.")) return;
+  const err = $("#rpErr"); err.textContent = "";
+  const note = $("#noteInput").value.trim();
+  const area = $("#rpArea").value.trim();
+  const country = $("#rpCountry").value;
+
+  if (!pendingPhoto) { err.textContent = "Add a photo of the place — that’s what makes a report trustworthy."; return; }
+  if (note.length < 8) { err.textContent = "Describe what’s there in a few more words."; return; }
+  if (area.length < 2) { err.textContent = "Add the area name."; return; }
+
+  const btn = $("#btnPost"); btn.disabled = true; btn.textContent = "Posting…";
+  try {
+    let coords = pendingCoords;
+    if (!coords) {
+      $("#geoStatus").textContent = "Locating your area…";
+      coords = await geocodeArea(area, country);
+      if (!coords) {
+        err.textContent = "We couldn’t place that area automatically — tap “Pick on map” to drop the pin yourself.";
+        return;
+      }
+      coords = snapArea(coords.lat, coords.lng);
+    }
+    const post = {
+      id: uid("post"),
+      authorId: ME.key, authorName: ME.username,
+      country, area,
+      lat: coords.lat, lng: coords.lng,
+      photo: pendingPhoto,
+      note, title: note.length > 78 ? note.slice(0, 78).trim() + "…" : note,
+      category: $("#catSelect").value,
+      status: "reported", support: [], createdAt: Date.now(),
+      visibility: pendingVisibility,
+    };
+    const saved = await Store.addPost(post);
+    // reset form
+    const wasPrivate = pendingVisibility === "private";
+    pendingPhoto = null; pendingCoords = null;
+    pendingVisibility = "public";
+    $$("#visSeg .chipf").forEach((x) => x.classList.toggle("active", x.dataset.vis === "public"));
+    if ($("#visHint")) $("#visHint").textContent = "Public reports appear on the map for everyone and can be found by anyone.";
+    $("#photoPreview").classList.add("hidden");
+    $("#photoPreview").removeAttribute("src");
+    $("#dropInner").classList.remove("hidden");
+    $("#photoInput").value = "";
+    $("#photoCam").value = "";
+    const chgBtn = $("#btnPhotoChange"); if (chgBtn) chgBtn.classList.add("hidden");
+    const phHint = $("#photoHint"); if (phHint) phHint.textContent = "On a phone this opens your photo library, so no camera permission is needed. Photos are screened before they’re uploaded.";
+    const pErrReset = $("#photoErr"); if (pErrReset) pErrReset.textContent = "";
+    $("#noteInput").value = "";
+    $("#geoStatus").style.color = ""; $("#geoStatus").textContent = "No exact address is stored — the pin is snapped to an area.";
+    renderAll();
+    go("feed");
+    if (wasPrivate && saved && saved.shareToken) openShareModal(saved);
+    else toast("Report posted", "It’s on the map. People nearby can now see it and host a cleanup.");
+  } catch (ex) {
+    err.textContent = ex.message || "Could not post the report.";
+  } finally {
+    btn.disabled = false; btn.textContent = "Post report";
+  }
+}
+
+/* =========================================================
+   POST DETAIL
+   ========================================================= */
+function openPost(id, refresh = false) {
+  const p = DB.posts.find((x) => x.id === id);
+  if (!p) { toast("Report not found", "It may have been removed.", "err"); return; }
+  const st = postStatus(p), s = STATUS[st];
+  const cl = activeCleanup(p.id);
+  const doneCleanups = DB.cleanups.filter((c) => c.postId === p.id && c.state === "done");
+  const mine = ME && p.authorId === ME.key;
+  const supported = ME && (p.support || []).includes(ME.key);
+
+  const body = el("div", {},
+    el("input", { type: "hidden", id: "detailPostId", value: p.id }),
+    el("img", { src: p.photo, alt: "", style: "width:100%;border-radius:8px;border:1px solid var(--line);margin-bottom:14px;max-height:240px;object-fit:cover" }),
+    p.hidden
+      ? el("div", { class: "banner amber", style: "margin-bottom:12px" },
+          el("div", {}, el("b", {}, "Hidden after reports. "), "Other members flagged this post, so it no longer appears on the map or feed. Only you can see it."))
+      : null,
+    el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px" },
+      el("span", { class: "badge " + s.bg, style: "position:static", text: s.label }),
+      el("span", { class: "pill", text: p.category }),
+      mine ? el("span", { class: "pill amber" }, "Your report") : null),
+    el("h2", { style: "font-size:19px;letter-spacing:-.02em;margin:0 0 8px;line-height:1.3" }, p.title),
+    el("div", { class: "meta", style: "margin-bottom:12px" },
+      el("span", { text: "@" + p.authorName }), el("i", { class: "sep" }),
+      el("span", { text: timeAgo(p.createdAt) }), el("i", { class: "sep" }),
+      el("span", { text: (p.support || []).length + " also flagged this" })),
+    el("p", { style: "font-size:14px;color:#2b352e;line-height:1.6;margin:0 0 12px;white-space:pre-wrap" }, p.note),
+    p.visibility === "private" && p.shareToken && mine
+      ? el("div", { style: "margin-bottom:14px" },
+          el("div", { class: "hint", style: "margin-bottom:6px" }, "This report is private — only people with the link can see it."),
+          el("div", { class: "invite-box" }, el("code", {}, inviteLink(p.shareToken)),
+            el("button", { class: "btn btn-ghost btn-sm", onclick: async () => {
+              const ok = await copyText(inviteLink(p.shareToken));
+              toast(ok ? "Invite link copied" : "Copy the link manually", ok ? "" : inviteLink(p.shareToken), ok ? "ok" : "err");
+            } }, "Copy")))
+      : null,
+    el("div", { class: "privacy-box", style: "margin-bottom:16px" },
+      el("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2" },
+        el("path", { d: "M12 21s-7-5.2-7-11a7 7 0 1 1 14 0c0 5.8-7 11-7 11Z" })),
+      el("div", {}, el("b", {}, p.area + ", " + p.country),
+        el("div", { style: "margin-top:3px" }, `Approximate area only (~1 km). Exact coordinates are never stored or published.`))),
+  );
+
+  /* cleanup block */
+  if (cl) {
+    const going = (cl.rsvps || []).length;
+    const joined = isJoined(cl);
+    const host = isHost(cl);
+
+    const head = el("div", { style: "display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center" },
+      el("div", {},
+        el("div", { style: "font-size:12.5px;font-weight:600;color:#2e5e3e" }, "Cleanup scheduled"),
+        el("div", { style: "font-weight:600;font-size:15px;margin-top:3px" }, whenLabel(cl)),
+        el("div", { style: "font-size:12.5px;color:var(--muted);margin-top:3px" }, "Hosted by @" + cl.hostName + " · " + going + " going")),
+      el("div", { class: "pill" }, "Meet: " + (cl.meetNote || "public meeting point")));
+
+    const actions = el("div", { style: "display:flex;gap:8px;margin-top:12px;flex-wrap:wrap" },
+      joined
+        ? el("button", { class: "btn btn-ghost btn-sm", onclick: () => leaveCleanup(cl.id) }, "Leave cleanup")
+        : el("button", { class: "btn btn-primary btn-sm", onclick: () => joinSafetyModal(cl.id) }, "Join this cleanup"),
+      host ? el("button", { class: "btn btn-ghost btn-sm", onclick: () => markCleanupDone(cl.id) }, "Mark cleanup finished") : null,
+      host ? el("button", { class: "btn btn-danger btn-sm", onclick: () => cancelCleanup(cl.id) }, "Cancel cleanup") : null);
+
+    const goingLine = (cl.rsvps || []).length
+      ? el("div", { style: "font-size:12px;color:var(--dim);margin-top:10px" }, "Going: " + cl.rsvps.map((r) => "@" + r.name).join(", "))
+      : el("div", { style: "font-size:12px;color:var(--dim);margin-top:10px" }, "No one has joined yet — be the first.");
+
+    body.append(el("div", { style: "background:#e9efe4;border:1px solid #c5d4c0;border-radius:8px;padding:14px;margin-bottom:14px" },
+      head,
+      el("div", { style: "font-size:12.5px;color:var(--muted);margin-top:10px" }, cl.note || ""),
+      actions,
+      goingLine));
+  }
+
+  /* verification block — only the original reporter can decide */
+  if (mine && st === "cleaned") {
+    body.append(el("div", { style: "background:#e4edf1;border:1px solid #b9cfda;border-radius:8px;padding:14px;margin-bottom:14px" },
+      el("div", { style: "font-weight:600;font-size:15px;color:#24566f" }, "Did the cleanup actually work?"),
+      el("p", { style: "font-size:13.5px;color:#3d6a80;margin:6px 0 12px;line-height:1.5" },
+        "You reported this place, so you are the only one who can confirm it. Check photos or visit before confirming."),
+      el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        el("button", { class: "btn btn-primary btn-sm", onclick: () => verifyClean(p.id) }, "Yes — area is clean"),
+        el("button", { class: "btn btn-danger btn-sm", onclick: () => rejectClean(p.id) }, "No — still polluted"))));
+  }
+
+  if (st === "verified") {
+    body.append(el("div", { style: "background:#e1ecdc;border:1px solid #b6cdb0;border-radius:8px;padding:14px;margin-bottom:14px;display:flex;gap:11px;align-items:flex-start" },
+      el("div", {}, el("b", { style: "font-size:15px;color:#2e5e3e" }, "Verified clean by the reporter"),
+        el("div", { style: "font-size:13.5px;color:#4d6f56;margin-top:3px" }, "This location turned green on the map."))));
+  }
+
+  if (doneCleanups.length && st !== "verified") {
+    body.append(el("div", { class: "banner blue" },
+      el("div", {}, `${doneCleanups.length} cleanup${doneCleanups.length > 1 ? "s" : ""} finished here and is waiting for the reporter’s check.`)));
+  }
+
+  /* footer actions */
+  const foot = el("div", { style: "display:flex;gap:8px;margin-top:16px;flex-wrap:wrap" },
+    !cl && st !== "verified" ? el("button", { class: "btn btn-primary btn-sm", onclick: () => hostCleanupModal(p.id) }, "Host a cleanup") : null,
+    el("button", { class: "btn btn-ghost btn-sm", onclick: () => { toggleSupport(p.id); } }, (supported ? "You’ve flagged this" : "I see this too")),
+    !mine && Store.mode === "shared" ? el("button", { class: "btn btn-quiet btn-sm", title: "Report inappropriate content", onclick: () => openReportDialog(p.id) }, "Report") : null,
+    el("span", { style: "flex:1" }),
+    el("button", { class: "btn btn-ghost btn-sm", onclick: closeModal }, "Close"));
+  body.append(foot);
+
+  modal(el("div", {}, modalHead("Report details", `${p.area}, ${p.country} · ${timeAgo(p.createdAt)}`), body), { wide: true });
+}
+
+/* =========================================================
+   HOSTING A CLEANUP
+   ========================================================= */
+function hostCleanupModal(postId) {
+  const p = DB.posts.find((x) => x.id === postId);
+  if (!p) return;
+  if (needAuth("Sign in to host a cleanup.")) return;
+  if (activeCleanup(postId)) { toast("Already scheduled", "This report already has an upcoming cleanup.", "warn"); return; }
+  const today = new Date().toISOString().slice(0, 10);
+  const dateIn = el("input", { class: "input", type: "date", id: "hcDate", min: today, value: today });
+  const timeIn = el("input", { class: "input", type: "time", id: "hcTime", value: "09:00" });
+  const meet = el("input", { class: "input", id: "hcMeet", maxlength: "70", placeholder: "e.g. main gate of the park, north entrance" });
+  const note = el("textarea", { class: "input", id: "hcNote", maxlength: "220", placeholder: "What to bring, who to ask for, how long you’ll be there…" });
+  const err = el("div", { class: "err" });
+
+  const body = el("div", {},
+    modalHead("Host a cleanup", `${p.area}, ${p.country}`),
+    el("div", { class: "banner amber", style: "margin-bottom:14px" },
+      el("div", {}, "Use a public meeting point (a gate, a shop entrance, a station exit). Never publish anybody’s home address.")),
+    el("div", { class: "row" },
+      el("div", { class: "field" }, el("label", { for: "hcDate" }, "Date"), dateIn),
+      el("div", { class: "field" }, el("label", { for: "hcTime" }, "Start time"), timeIn)),
+    el("div", { class: "field" }, el("label", { for: "hcMeet" }, "Public meeting point"), meet),
+    el("div", { class: "field" }, el("label", { for: "hcNote" }, "Details for volunteers (optional)"), note),
+    err,
+    el("div", { class: "modal-foot" },
+      el("button", { class: "btn btn-ghost", onclick: closeModal }, "Cancel"),
+      el("button", {
+        class: "btn btn-primary", onclick: async () => {
+          err.textContent = "";
+          if (!dateIn.value) { err.textContent = "Pick a date."; return; }
+          if (dateIn.value < today) { err.textContent = "Pick a date in the future."; return; }
+          if (meet.value.trim().length < 4) { err.textContent = "Add a public meeting point so people can find you."; return; }
+          const c = {
+            id: uid("cleanup"), postId: p.id, hostId: ME.key, hostName: ME.username,
+            dateISO: dateIn.value, time: timeIn.value || "09:00",
+            meetNote: meet.value.trim(), note: note.value.trim(),
+            rsvps: [{ userId: ME.key, name: ME.username, at: Date.now() }],
+            state: "scheduled", createdAt: Date.now(),
+          };
+          try {
+            await Store.addCleanup(c);
+            closeModal(); renderAll();
+            openPost(p.id);
+            toast("Cleanup published", "Nearby members will be alerted when they enter this area.");
+          } catch (ex) {
+            err.textContent = ex.message || "Could not publish the cleanup.";
+          }
+        },
+      }, "Publish cleanup")));
+  modal(body);
+}
+
+/* =========================================================
+   JOINING — safety gate
+   ========================================================= */
+function joinSafetyModal(cleanupId) {
+  const c = DB.cleanups.find((x) => x.id === cleanupId);
+  if (!c) return;
+  if (needAuth("Sign in to join a cleanup.")) return;
+  const p = DB.posts.find((x) => x.id === c.postId);
+  if (isJoined(c)) { toast("Already joined", "You’re on the list for this cleanup.", "warn"); return; }
+  const ack = el("input", { type: "checkbox", id: "safetyAck" });
+  const acceptBtn = el("button", { class: "btn btn-primary", disabled: true, onclick: () => acceptJoin(c.id) }, "I accept");
+  ack.addEventListener("change", () => { acceptBtn.disabled = !ack.checked; });
+
+  const body = el("div", {},
+    modalHead("Before you meet in person", "A quick safety check — this keeps everyone safe."),
+    el("div", { class: "safety-hero" },
+      el("div", {}, el("b", {}, "Make sure you know this person before you meet them."),
+        el("span", {}, "You are about to arrange a real-world meeting with @" + c.hostName + "."))),
+    el("div", { class: "panel", style: "padding:14px;margin-bottom:14px;background:#f0ebdf" },
+      el("div", { class: "kv" }, el("span", {}, "Cleanup"), el("b", {}, whenLabel(c))),
+      el("div", { class: "kv" }, el("span", {}, "Where"), el("b", {}, p ? `${p.area}, ${p.country}` : "area")),
+      el("div", { class: "kv", style: "border:0" }, el("span", {}, "Host"), el("b", {}, "@" + c.hostName))),
+    el("ul", { class: "safety-list" },
+      el("li", {}, "Only join if you are comfortable meeting this person — if you have never spoken to them, bring a friend."),
+      el("li", {}, "Meet in the public meeting point, in daylight, and tell someone where you are going."),
+      el("li", {}, "Green Earth never shares phone numbers, home addresses or exact live locations."),
+      el("li", {}, "You can leave the cleanup at any time, no explanation needed."),
+      el("li", {}, "Don’t handle needles, chemicals or hazardous waste — report those to local authorities instead.")),
+    el("label", { class: "accept-box", for: "safetyAck" },
+      ack,
+      el("div", {}, "I have read the safety notes and I confirm I know who I am meeting, or I am bringing someone with me.")),
+    el("div", { class: "modal-foot" },
+      el("button", { class: "btn btn-ghost", onclick: closeModal }, "Cancel"),
+      acceptBtn));
+  modal(body);
+}
+
+async function acceptJoin(cleanupId) {
+  const c = DB.cleanups.find((x) => x.id === cleanupId);
+  if (!c) return;
+  if (needAuth("Sign in to join a cleanup.")) return;
+  try {
+    await Store.patchCleanup(cleanupId, { rsvp: "join" });
+    closeModal(); renderAll();
+    openPost(c.postId);
+    toast("You’re in", `Joined the cleanup on ${fmtDate(c.dateISO)}. The meeting point is ${c.meetNote}.`);
+  } catch (ex) {
+    toast("Could not join", ex.message, "err");
+  }
+}
+
+async function leaveCleanup(cleanupId) {
+  const c = DB.cleanups.find((x) => x.id === cleanupId);
+  if (!c) return;
+  if (needAuth("Sign in to manage your cleanups.")) return;
+  if (c.hostId === ME.key) { toast("You’re the host", "Cancel the cleanup instead of leaving it.", "warn"); return; }
+  try {
+    await Store.patchCleanup(cleanupId, { rsvp: "leave" });
+    closeModal(); renderAll(); openPost(c.postId);
+    toast("Left cleanup", "You’re no longer on the list.");
+  } catch (ex) { toast("Could not leave", ex.message, "err"); }
+}
+
+async function markCleanupDone(cleanupId) {
+  const c = DB.cleanups.find((x) => x.id === cleanupId);
+  if (!c) return;
+  if (needAuth("Sign in to manage your cleanups.")) return;
+  if (c.hostId !== ME.key) return;
+  try {
+    await Store.patchCleanup(cleanupId, { state: "done" });
+    closeModal(); renderAll(); openPost(c.postId);
+    toast("Sent for verification", "The reporter now decides whether the area is really clean.");
+  } catch (ex) { toast("Could not update", ex.message, "err"); }
+}
+
+function cancelCleanup(cleanupId) {
+  const c = DB.cleanups.find((x) => x.id === cleanupId);
+  if (!c || !ME || c.hostId !== ME.key) return;
+  const body = el("div", {},
+    modalHead("Cancel this cleanup?", `${whenLabel(c)} · ${(c.rsvps || []).length} going`),
+    el("p", { style: "font-size:13.5px;color:var(--muted);line-height:1.55" },
+      "Everyone who joined will lose the schedule, and the report goes back to “needs help”."),
+    el("div", { class: "modal-foot" },
+      el("button", { class: "btn btn-ghost", onclick: () => { closeModal(); openPost(c.postId); } }, "Keep it"),
+      el("button", {
+        class: "btn btn-danger", onclick: async () => {
+          try {
+            await Store.patchCleanup(c.id, { state: "cancelled" });
+            closeModal(); renderAll();
+            toast("Cleanup cancelled", "The report is back on the map as needing help.", "warn");
+          } catch (ex) { toast("Could not cancel", ex.message, "err"); }
+        },
+      }, "Cancel cleanup")));
+  modal(body);
+}
+
+async function verifyClean(postId) {
+  const p = DB.posts.find((x) => x.id === postId);
+  if (!p) return;
+  if (needAuth("Sign in to confirm the result.")) return;
+  if (p.authorId !== ME.key) return;
+  try {
+    await Store.patchPost(postId, { status: "verified", verifiedAt: Date.now() });
+    closeModal(); renderAll(); openPost(postId);
+    toast("Area verified clean", "The pin turned green on the map. Nice work.");
+  } catch (ex) { toast("Could not confirm", ex.message, "err"); }
+}
+
+async function rejectClean(postId) {
+  const p = DB.posts.find((x) => x.id === postId);
+  if (!p) return;
+  if (needAuth("Sign in to confirm the result.")) return;
+  if (p.authorId !== ME.key) return;
+  try {
+    await Store.patchPost(postId, { status: "reported", rejectedAt: Date.now() });
+    closeModal(); renderAll(); openPost(postId);
+    toast("Still polluted", "Back on the map as needing help. Host another cleanup when ready.", "warn");
+  } catch (ex) { toast("Could not update", ex.message, "err"); }
+}
+/* =========================================================
+   CLEANUPS VIEW
+   ========================================================= */
+let cleanupFilter = "upcoming";
+function renderCleanups() {
+  const host = $("#cleanupList");
+  host.textContent = "";
+  const today = new Date().toISOString().slice(0, 10);
+  let list = DB.cleanups.slice();
+
+  if (cleanupFilter === "upcoming") list = list.filter((c) => c.state !== "done" && c.dateISO >= today);
+  else if (cleanupFilter === "joined") list = list.filter((c) => c.state !== "done" && isJoined(c));
+  else if (cleanupFilter === "hosted") list = list.filter((c) => c.hostId === (ME && ME.key));
+  else list = list.filter((c) => c.state === "done");
+
+  list.sort((a, b) => (a.dateISO + a.time).localeCompare(b.dateISO + b.time));
+  $("#cleanupEmpty").classList.toggle("hidden", list.length > 0);
+
+  for (const c of list) {
+    const p = DB.posts.find((x) => x.id === c.postId);
+    if (!p) continue;
+    const d = fmtDayNum(c.dateISO);
+    const going = (c.rsvps || []).length;
+    host.append(el("div", { class: "cl" },
+      el("div", { class: "cl-date" }, el("b", { text: d.day }), el("span", { text: d.mon })),
+      el("div", { class: "cl-main" },
+        el("b", { text: p.title }),
+        el("span", { text: `${p.area}, ${p.country} · ${whenLabel(c)} · @${c.hostName} · ${going} going` }),
+        el("div", { style: "margin-top:6px;display:flex;gap:6px;flex-wrap:wrap" },
+          el("span", { class: "pill", text: "Meet: " + c.meetNote }),
+          c.state === "done" ? el("span", { class: "pill green" }, "Finished · awaiting check") : null,
+          isHost(c) ? el("span", { class: "pill amber" }, "You host") : null,
+          isJoined(c) && !isHost(c) ? el("span", { class: "pill green" }, "Going") : null)),
+      el("div", { class: "cl-actions" },
+        el("button", { class: "btn btn-ghost btn-sm", onclick: () => openPost(p.id) }, "View report"),
+        c.state !== "done"
+          ? (isJoined(c)
+            ? el("button", { class: "btn btn-ghost btn-sm", onclick: () => leaveCleanup(c.id) }, "Leave")
+            : el("button", { class: "btn btn-primary btn-sm", onclick: () => joinSafetyModal(c.id) }, "Join"))
+          : null,
+        isHost(c) && c.state !== "done" ? el("button", { class: "btn btn-ghost btn-sm", onclick: () => markCleanupDone(c.id) }, "Finish") : null)));
+  }
+  $$("#cleanupFilters .chipf").forEach((b) => b.classList.toggle("active", b.dataset.cf === cleanupFilter));
+}
+
+function openCleanupByPost(postId) {
+  const p = DB.posts.find((x) => x.id === postId);
+  if (!p) return;
+  go("cleanups");
+  openPost(postId);
+}
+
+/* =========================================================
+   PROFILE
+   ========================================================= */
+function renderProfile() {
+  const host = $("#profileBody");
+  host.textContent = "";
+  if (!ME) {
+    host.append(
+      el("div", { class: "page-h" }, el("div", {},
+        el("h1", { class: "page-t" }, "Your profile"),
+        el("p", { class: "page-s" }, "Sign in to keep track of your reports, cleanups and area alerts."))),
+      el("div", { class: "empty", style: "padding:46px 24px" },
+        el("h3", {}, "You’re browsing as a guest"),
+        el("p", {}, "Every report and cleanup is visible on the map. Sign in to post, host or join one."),
+        el("div", { style: "display:flex;gap:9px;justify-content:center;margin-top:16px;flex-wrap:wrap" },
+          el("button", { class: "btn btn-primary", onclick: () => openAuth("signup") }, "Create an account"),
+          el("button", { class: "btn btn-ghost", onclick: () => openAuth("login") }, "Log in"))));
+    return;
+  }
+  const mine = DB.posts.filter((p) => p.authorId === ME.key);
+  const hosted = DB.cleanups.filter((c) => c.hostId === ME.key);
+  const joined = DB.cleanups.filter((c) => (c.rsvps || []).some((r) => r.userId === ME.key) && c.hostId !== ME.key);
+  const verified = mine.filter((p) => p.status === "verified").length;
+
+  host.append(
+    el("div", { class: "prof-head" },
+      el("div", { class: "prof-av", text: initials(ME.username) }),
+      el("div", { style: "flex:1;min-width:200px" },
+        el("h1", { class: "page-t", style: "margin-bottom:4px", text: ME.username }),
+        el("div", { class: "meta" },
+          el("span", { text: ME.area + ", " + ME.country }),
+          el("i", { class: "sep" }),
+          el("span", { text: "Member since " + new Date(ME.createdAt).toLocaleDateString(undefined, { month: "short", year: "numeric" }) })),
+        el("div", { style: "margin-top:9px;display:flex;gap:7px;flex-wrap:wrap" },
+          el("span", { class: "pill" }, "Area-level location"))),
+      el("button", { class: "btn btn-ghost btn-sm", onclick: openSettings }, "Settings")),
+
+    el("div", { class: "stats" },
+      el("div", { class: "stat" }, el("b", { text: String(mine.length) }), el("span", { text: "Reports posted" })),
+      el("div", { class: "stat" }, el("b", { text: String(verified) }), el("span", { text: "Verified clean" })),
+      el("div", { class: "stat" }, el("b", { text: String(hosted.length) }), el("span", { text: "Cleanups hosted" })),
+      el("div", { class: "stat" }, el("b", { text: String(joined.length) }), el("span", { text: "Cleanups joined" }))),
+
+    el("div", { class: "sec-t" }, "Your reports",
+      el("button", { class: "btn btn-ghost btn-sm", onclick: () => go("report") }, "New report")),
+    mine.length ? el("div", { class: "grid" }, ...mine.slice(0, 6).map(buildCard))
+      : el("div", { class: "empty", style: "padding:34px" },
+          el("h3", {}, "No reports yet"),
+          el("p", {}, "Spot illegal dumping or plastic in a canal? One photo puts it on the map.")),
+
+    el("div", { class: "sec-t" }, "Your cleanups"),
+    (hosted.length + joined.length)
+      ? el("div", {}, ...[...hosted, ...joined].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6).map((c) => {
+          const p = DB.posts.find((x) => x.id === c.postId);
+          return el("div", { class: "cl", style: "margin-bottom:10px" },
+            el("div", { class: "cl-date" }, el("b", { text: fmtDayNum(c.dateISO).day }), el("span", { text: fmtDayNum(c.dateISO).mon })),
+            el("div", { class: "cl-main" }, el("b", { text: p ? p.title : "Cleanup" }),
+              el("span", { text: `${c.hostId === ME.key ? "Hosting" : "Going"} · ${whenLabel(c)} · ${(c.rsvps || []).length} people` })),
+            el("div", { class: "cl-actions" }, el("button", { class: "btn btn-ghost btn-sm", onclick: () => openPost(c.postId) }, "Open")));
+        }))
+      : el("p", { class: "hint", style: "margin:0" }, "You haven’t joined or hosted a cleanup yet."),
+
+    el("div", { class: "sec-t" }, "Privacy & account"),
+    el("div", { class: "panel", style: "padding:6px 16px 14px" },
+      el("div", { class: "kv" }, el("span", {}, "Username"),
+        el("b", { style: "display:flex;align-items:center;gap:9px" }, "@" + ME.username,
+          el("button", { class: "btn btn-ghost btn-sm", style: "padding:4px 9px", onclick: openChangeUsername }, "Change"))),
+      el("div", { class: "kv" }, el("span", {}, "Country & area (public)"), el("b", {}, `${ME.area}, ${ME.country}`)),
+      el("div", { class: "kv" }, el("span", {}, "Exact location"), el("b", { style: "color:var(--mint)" }, "Never stored or shared")),
+      el("div", { class: "kv" }, el("span", {}, "Map"), el("b", {}, SITE.gmapsKey ? "Google Maps" : "Esri + OpenStreetMap")),
+      el("div", { class: "kv" }, el("span", {}, "Board"), el("b", {}, Store.mode === "shared" ? "Shared" : "This browser only")),
+      el("div", { class: "kv", style: "border:0" }, el("span", {}, "Area alerts"), el("b", {}, DB.settings.alertsOn ? "On" : "Off")),
+      el("div", { style: "display:flex;gap:9px;flex-wrap:wrap;margin-top:14px" },
+        el("button", { class: "btn btn-ghost btn-sm", onclick: openSettings }, "Settings"),
+        el("button", { class: "btn btn-ghost btn-sm", onclick: requestAlerts }, "Area alerts"),
+        el("button", { class: "btn btn-danger btn-sm", onclick: logout }, "Log out"))),
+  );
+}
+
+/* =========================================================
+   SETTINGS
+   ========================================================= */
+function openChangeUsername() {
+  if (needAuth("Sign in to change your username.")) return;
+  const input = el("input", { class: "input", id: "nuName", maxlength: "24", value: ME.username, spellcheck: "false", autocapitalize: "none", autocomplete: "off" });
+  const hint = el("div", { class: "hint" }, "3–24 characters: letters, numbers, dot, dash, underscore. Usernames are unique, and capitals/dots are kept exactly as you type them — e.g. Mr.Green.");
+  const err = el("div", { class: "err" });
+
+  const body = el("div", {},
+    modalHead("Change your username", "Your reports, hosted cleanups and RSVPs move with you."),
+    el("div", { class: "field" },
+      el("label", { for: "nuName" }, "Username"),
+      input,
+      hint),
+    el("div", { class: "banner amber" },
+      el("div", {}, "People who know your old username won’t be able to find you under it afterwards. You can still log in with either capitalisation, but not with the old name.")),
+    err,
+    el("div", { class: "modal-foot" },
+      el("button", { class: "btn btn-ghost", onclick: closeModal }, "Cancel"),
+      el("button", { class: "btn btn-primary", onclick: () => renameUser(input.value, err) }, "Save username")));
+
+  input.addEventListener("input", () => {
+    const name = input.value.trim();
+    const v = validateUsername(name);
+    if (v) { hint.textContent = v; hint.style.color = "var(--dim)"; return; }
+    const bad = usernameProblem(name);
+    const taken = name.toLowerCase() !== ME.key && usernameTaken(name.toLowerCase());
+    if (bad) { hint.textContent = bad; hint.style.color = "#a8321d"; }
+    else if (taken) { hint.textContent = "That username is already taken — try another."; hint.style.color = "#a8321d"; }
+    else { hint.textContent = "Available — your name will appear as “" + name + "”."; hint.style.color = "var(--mint)"; }
+  });
+
+  modal(body);
+}
+
+async function renameUser(raw, errNode) {
+  errNode.textContent = "";
+  const name = raw.trim();
+  const v = validateUsername(name);
+  if (v) { errNode.textContent = v; return; }
+  if (name === ME.username) { errNode.textContent = "That’s already your username."; return; }
+  const renameIssue = usernameProblem(name);
+  if (renameIssue) { errNode.textContent = renameIssue; return; }
+
+  if (Store.mode === "shared") {
+    try {
+      const user = await Store.rename(name);
+      if (user) ME = user;
+      else ME = Object.assign({}, ME, { username: name, key: name.toLowerCase() });
+      closeModal();
+      $("#navName").textContent = ME.username;
+      $("#navAvatar").textContent = initials(ME.username);
+      renderAll();
+      toast("Username updated", "You’re now @" + ME.username + ". Your reports and cleanups came with you.");
+    } catch (ex) {
+      errNode.textContent = ex.message || "Could not change the username.";
+    }
+    return;
+  }
+
+  const oldKey = ME.key, oldName = ME.username;
+  const newKey = name.toLowerCase();
+  if (newKey !== oldKey && usernameTaken(newKey)) {
+    errNode.textContent = "That username is already taken — try another one.";
+    return;
+  }
+
+  const user = DB.users[oldKey];
+  user.username = name;
+
+  // display name follows the account everywhere it is shown
+  for (const p of DB.posts) if (p.authorId === oldKey) p.authorName = name;
+  for (const c of DB.cleanups) {
+    if (c.hostId === oldKey) c.hostName = name;
+    (c.rsvps || []).forEach((r) => { if (r.userId === oldKey) r.name = name; });
+  }
+
+  // only the storage key changes when the name itself changes (not just its case)
+  if (newKey !== oldKey) {
+    user.key = newKey;
+    DB.users[newKey] = user;
+    delete DB.users[oldKey];
+    for (const p of DB.posts) {
+      if (p.authorId === oldKey) p.authorId = newKey;
+      if (Array.isArray(p.support)) p.support = p.support.map((id) => (id === oldKey ? newKey : id));
+    }
+    for (const c of DB.cleanups) {
+      if (c.hostId === oldKey) c.hostId = newKey;
+      (c.rsvps || []).forEach((r) => { if (r.userId === oldKey) r.userId = newKey; });
+    }
+    setSession(newKey);
+  }
+
+  ME = user;
+  dbSave();
+  closeModal();
+  $("#navName").textContent = ME.username;
+  $("#navAvatar").textContent = initials(ME.username);
+  renderAll();
+  toast("Username updated", "You’re now @" + ME.username + ". Your reports and cleanups came with you.");
+}
+
+function openSettings() {
+  const alertChk = el("input", { type: "checkbox", checked: DB.settings.alertsOn, id: "setAlerts", style: "accent-color:#2e5e3e;width:17px;height:17px" });
+  const err = el("div", { class: "err" });
+
+  const body = el("div", {},
+    modalHead("Settings", "Map, alerts and your data."),
+
+    el("div", { class: "sec-t" }, "Area alerts"),
+    el("label", { class: "chk", style: "margin-bottom:10px" },
+      alertChk,
+      el("div", {}, el("b", { style: "color:var(--txt)" }, "Notify me when I enter a cleanup area"),
+        el("div", { class: "hint" }, "Uses your device position locally (never uploaded) and checks for cleanups within 2.5 km. Desktop notifications need permission."))),
+    el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px" },
+      el("button", { class: "btn btn-ghost btn-sm", onclick: requestAlerts }, "Area alerts"),
+      el("button", { class: "btn btn-ghost btn-sm", onclick: enableDesktopNotifications }, "Desktop alerts"),
+      el("button", { class: "btn btn-ghost btn-sm", onclick: () => { locateMe(); toast("Checking position", "Looking for cleanups near you."); } }, "Test my position")),
+
+    el("div", { class: "sec-t" }, "Site configuration"),
+    el("div", { class: "banner" },
+      el("div", {}, el("b", {}, "Set in config.js"),
+        " — the Google Maps key is optional. When the website and sync server are deployed together, no server address needs to be set.")),
+    el("div", { class: "sec-t" }, "Your data"),
+    el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+      el("button", { class: "btn btn-ghost btn-sm", onclick: exportData }, "Export JSON"),
+      el("button", { class: "btn btn-ghost btn-sm", onclick: importData }, "Import JSON"),
+      el("button", { class: "btn btn-ghost btn-sm", onclick: installApp }, "Install app"),
+      el("button", { class: "btn btn-ghost btn-sm", onclick: () => { closeModal(); seedDemo(true); } }, "Add sample reports"),
+      el("button", {
+        class: "btn btn-danger btn-sm", onclick: () => {
+          const wipeMsg = Store.mode === "shared"
+            ? "Clear this browser’s copy? Posts already on the shared board stay for everyone."
+            : "Delete everything Green Earth has stored in this browser? Accounts, reports and cleanups will be gone.";
+          if (!confirm(wipeMsg)) return;
+          localStorage.removeItem(LS); sessionStorage.removeItem(SESSION); localStorage.removeItem(SESSION);
+          location.reload();
+        },
+      }, "Erase all data")),
+
+    err,
+    el("div", { class: "modal-foot" },
+      el("button", { class: "btn btn-ghost", onclick: closeModal }, "Close"),
+      el("button", {
+        class: "btn btn-primary", onclick: () => {
+          DB.settings.alertsOn = alertChk.checked;
+          dbSave();
+          closeModal();
+          toast("Settings saved", DB.settings.alertsOn ? "Area alerts are on." : "Area alerts are off.");
+          renderProfile();
+          const ab = $("#btnAlerts"); if (ab) { ab.textContent = DB.settings.alertsOn ? "Alerts: on" : "Alerts: off"; ab.style.color = DB.settings.alertsOn ? "var(--mint)" : "var(--txt)"; }
+          if (DB.settings.alertsOn) requestAlerts();
+        },
+      }, "Save")));
+  modal(body);
+}
+
+async function requestAlerts() {
+  DB.settings.alertsOn = true; dbSave();
+  if ("Notification" in window && Notification.permission === "default") {
+    try { await Notification.requestPermission(); } catch (e) {}
+  }
+  const granted = ("Notification" in window) && Notification.permission === "granted";
+  startProximityWatch();
+  try {
+    await locateMe({ center: false });
+    toast("Area alerts on", granted ? "You’ll be notified when you enter an area with a cleanup." : "In-app alerts are on. Allow browser notifications for pop-ups away from the tab.");
+  } catch (e) {
+    toast("Alerts on, location off", "Allow location access to get area alerts.", "warn");
+  }
+  renderProfile();
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(DB, null, 2)], { type: "application/json" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: "green-earth-backup-" + new Date().toISOString().slice(0, 10) + ".json" });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Backup exported", "Keep the JSON file safe — it contains your local accounts.");
+}
+
+function importData() {
+  const inp = el("input", { type: "file", accept: "application/json", class: "hidden" });
+  inp.addEventListener("change", async () => {
+    const f = inp.files[0]; if (!f) return;
+    try {
+      const text = await f.text();
+      const parsed = JSON.parse(text);
+      if (!parsed.users || !parsed.posts) throw new Error("Not a Green Earth backup.");
+      if (!confirm("Replace all local Green Earth data with this backup?")) return;
+      if (Store.mode === "shared") {
+        toast("Not available on a shared board", "Importing replaces the local browser copy only, which a shared board would overwrite. Export is still available.", "warn");
+        return;
+      }
+      DB = Object.assign(DEFAULT_DB(), parsed);
+      DB.settings = Object.assign(DEFAULT_DB().settings, parsed.settings || {});
+      dbSave(); closeModal();
+      if (restoreSession()) startSession(); else location.reload();
+      toast("Backup restored", "Your reports and cleanups are back.");
+    } catch (e) { toast("Import failed", e.message, "err"); }
+  });
+  document.body.append(inp); inp.click(); setTimeout(() => inp.remove(), 4000);
+}
+
+/* =========================================================
+   SAMPLE DATA
+   ========================================================= */
+function seedDemo(force = false) {
+  if (Store.mode === "shared") {
+    toast("Not available on a shared board", "Sample data would appear for everyone. Add a real report instead.", "warn");
+    return;
+  }
+  if (!force && DB.posts.length) return;
+  const demoKey = "cleanmap_demo";
+  if (!DB.users[demoKey]) {
+    DB.users[demoKey] = { key: demoKey, username: "cleanmap_demo", salt: newSalt(), passHash: "x".repeat(64), country: "United States", area: "Brooklyn", createdAt: Date.now() - 86400000 * 40 };
+  }
+  const now = Date.now(), H = 3600000;
+  const samples = [
+    { area: "Gowanus", country: "United States", lat: 40.67, lng: -73.99, cat: "Plastic waste", note: "Shopping trolleys and plastic bags wedged along the canal wall by the 3rd St bridge — worse after every rain.", status: "reported", age: 6, sup: 12, hue: 190 },
+    { area: "Kadıköy", country: "Turkey", lat: 40.99, lng: 29.03, cat: "Litter / overflowing bins", note: "Bins by the ferry pier overflow every weekend and the wind carries wrappers into the water.", status: "reported", age: 30, sup: 21, hue: 150 },
+    { area: "Versova", country: "India", lat: 19.13, lng: 72.81, cat: "Plastic waste", note: "Fishing nets and bottles washed up along the north end of the beach after the tide.", status: "cleaned", age: 74, sup: 38, hue: 45 },
+    { area: "Baseco", country: "Philippines", lat: 14.59, lng: 120.97, cat: "Sewage or dirty water", note: "Standing water and rubbish blocking the drainage channel beside the basketball court.", status: "reported", age: 12, sup: 9, hue: 205 },
+    { area: "Lekki", country: "Nigeria", lat: 6.46, lng: 3.4, cat: "Construction debris", note: "Builders dumped rubble and sand across the footpath, blocking the walk to the bus stop.", status: "verified", age: 200, sup: 17, hue: 120 },
+    { area: "Neukölln", country: "Germany", lat: 52.48, lng: 13.44, cat: "Illegal dumping", note: "Old furniture and paint cans left at the corner of the park again.", status: "reported", age: 40, sup: 6, hue: 260 },
+    { area: "Woodstock", country: "South Africa", lat: -33.93, lng: 18.43, cat: "Litter / overflowing bins", note: "Wind spreads litter from the open bins along the market street into the storm drain.", status: "reported", age: 20, sup: 4, hue: 30 },
+    { area: "Guanabara Bay", country: "Brazil", lat: -22.9, lng: -43.18, cat: "Industrial waste", note: "Oil sheen and floating debris collecting in the corner of the bay near the fishing dock.", status: "cleaned", age: 96, sup: 44, hue: 180 },
+  ];
+
+  const made = [];
+  samples.forEach((s, i) => {
+    const id = uid("post");
+    made.push({
+      id, authorId: demoKey, authorName: "cleanmap_demo", country: s.country, area: s.area,
+      lat: s.lat, lng: s.lng, photo: placeholderPhoto(s.hue * 3 + i, s.hue),
+      note: s.note, title: s.note.length > 78 ? s.note.slice(0, 78).trim() + "…" : s.note,
+      category: s.cat, status: s.status, support: new Array(s.sup).fill("demo").map((_, k) => "demo" + k),
+      createdAt: now - s.age * H, demo: true,
+    });
+  });
+
+  for (const p of made) if (p.status === "cleaned") p.status = "cleaned";
+
+  DB.posts.push(...made);
+  dbSave();
+  if (ME) renderAll();
+  if (force) toast("Sample reports added", "8 reports and 2 cleanups are on the map — remove them anytime from Settings → Erase all data.");
+}
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+let currentView = "map";
+function go(view) {
+  currentView = view;
+  $$(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
+  $$("#tabs .tab, #mobileNav .mnav").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  if (view === "map") { if (MapView.ready) setTimeout(() => { MapView.map && (MapView.driver === "google" ? google.maps.event.trigger(MapView.map, "resize") : MapView.map.invalidateSize()); }, 60); }
+  if (view === "profile") renderProfile();
+  if (view === "cleanups") renderCleanups();
+  if (view === "feed") renderFeed();
+  window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+}
+
+/* =========================================================
+   EVENT WIRING
+   ========================================================= */
+function bindEvents() {
+  $("#signupForm").addEventListener("submit", doSignup);
+  $("#loginForm").addEventListener("submit", doLogin);
+  $("#switchBtn").addEventListener("click", () => switchAuth(authMode === "signup" ? "login" : "signup"));
+  $("#suUser").addEventListener("input", () => {
+    const value = $("#suUser").value.trim();
+    const v = validateUsername(value);
+    const h = $("#suUserHint");
+    const bad = v ? null : usernameProblem(value);
+    if (v) { h.textContent = "3–24 characters: letters, numbers, dots, dashes, underscores."; h.style.color = ""; }
+    else if (bad) { h.textContent = bad; h.style.color = "#a8321d"; }
+    else if (usernameTaken(value)) { h.textContent = "That username is taken — try another."; h.style.color = "#a8321d"; }
+    else { h.textContent = "Available. Usernames are unique — nobody else can take it."; h.style.color = "var(--mint)"; }
+  });
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-view],[data-go]");
+    if (!t) return;
+    if (t.dataset.view) go(t.dataset.view);
+    if (t.dataset.go) go(t.dataset.go);
+  });
+
+  $("#userChip").addEventListener("click", () => {
+    if (!ME) { openAuth("login"); return; }
+    go("profile");
+  });
+  $("#btnBell").addEventListener("click", () => openNotifications());
+
+  // feed filters
+  $$("#feedFilters .chipf").forEach((b) => b.addEventListener("click", () => { feedFilter = b.dataset.f; renderFeed(); }));
+  $("#feedSort").addEventListener("change", (e) => { feedSort = e.target.value; renderFeed(); });
+
+  // cleanup filters
+  $$("#cleanupFilters .chipf").forEach((b) => b.addEventListener("click", () => { cleanupFilter = b.dataset.cf; renderCleanups(); }));
+
+  // report: photo — gallery picker by default, camera as an explicit shortcut on phones
+  const isTouch = (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches)
+    || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+  if (!isTouch) { const cb = $("#btnPickCamera"); if (cb) cb.classList.add("hidden"); }
+
+  const handlePhoto = async (input) => {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    try {
+      $("#rpErr").textContent = "";
+      const pErr = $("#photoErr"); if (pErr) pErr.textContent = "";
+      const { dataUrl: data, safety } = await readPhoto(f);
+      if (!safety.safe) {
+        pendingPhoto = null;
+        $("#photoPreview").classList.add("hidden");
+        $("#dropInner").classList.remove("hidden");
+        const chg = $("#btnPhotoChange"); if (chg) chg.classList.add("hidden");
+        const pErr = $("#photoErr");
+        if (pErr) pErr.textContent = "That photo looks like it may show nudity or a close-up of people rather than the place. Please use a photo of the polluted area itself.";
+        return;
+      }
+      pendingPhoto = data;
+      const prev = $("#photoPreview");
+      prev.src = data; prev.classList.remove("hidden");
+      $("#dropInner").classList.add("hidden");
+      const change = $("#btnPhotoChange"); if (change) change.classList.remove("hidden");
+      $("#photoHint").textContent = "Photo added. Tap it or press Replace to use a different one.";
+    } catch (ex) {
+      const pErr = $("#photoErr");
+      if (pErr) pErr.textContent = (ex.message || "Could not use that photo.") + " Try a JPG or PNG from your gallery.";
+    } finally {
+      input.value = ""; // allows re-selecting the same file
+    }
+  };
+
+  $("#dropZone").addEventListener("click", () => $("#photoInput").click());
+  $("#btnPickGallery").addEventListener("click", (e) => { e.stopPropagation(); $("#photoInput").click(); });
+  $("#btnPickCamera").addEventListener("click", (e) => { e.stopPropagation(); $("#photoCam").click(); });
+  $("#btnPhotoChange").addEventListener("click", (e) => { e.stopPropagation(); $("#photoInput").click(); });
+  $("#photoInput").addEventListener("change", () => handlePhoto($("#photoInput")));
+  $("#photoCam").addEventListener("change", () => handlePhoto($("#photoCam")));
+
+  $$("#visSeg .chipf").forEach((b) => b.addEventListener("click", () => {
+    const want = b.dataset.vis;
+    if (want === "private" && Store.mode !== "shared") {
+      openSharingHelp();
+      return;
+    }
+    pendingVisibility = want;
+    $$("#visSeg .chipf").forEach((x) => x.classList.toggle("active", x.dataset.vis === want));
+    $("#visHint").textContent = want === "private"
+      ? "Private: hidden from the map. You get a link to share with the people you invite."
+      : "Public reports appear on the map for everyone and can be found by anyone.";
+  }));
+
+  $("#btnGeo").addEventListener("click", async () => {
+    try { const { lat, lng } = await locateMe({ center: false }); setCoords(lat, lng); }
+    catch (e) { /* toast already shown */ }
+  });
+
+  $("#btnPickMap").addEventListener("click", () => {
+    go("map");
+    MapView.setPickMode(true, (lat, lng) => {
+      setCoords(lat, lng);
+      MapView.setPickMode(false);
+      go("report");
+      toast("Area pinned", "Snapped to a ~1 km square — no exact address stored.");
+    });
+    toast("Tap the map", "Drop the pin on the general area, not your home.", "warn");
+  });
+
+  $("#reportForm").addEventListener("submit", submitReport);
+
+  // map controls
+  $("#btnZoomIn").addEventListener("click", () => MapView.zoom(1));
+  $("#btnZoomOut").addEventListener("click", () => MapView.zoom(-1));
+  $("#btnRecenter").addEventListener("click", () => MapView.fit());
+  $("#btnLocate").addEventListener("click", () => locateMe());
+  $("#btnMapHelp").addEventListener("click", () => {
+    modal(el("div", {},
+      modalHead("How the map works", "Area-level by design."),
+      el("ul", { class: "safety-list" },
+        el("li", {}, "Pins are snapped to a ~1 km square. The circle around each pin is the area, not a specific building."),
+        el("li", {}, "Colours: red = reported, amber = cleanup scheduled, blue = cleanup finished and awaiting the reporter’s check, green = verified clean."),
+        el("li", {}, "Your own position (blue dot) never leaves this device and is never shown to anyone else."),
+        el("li", {}, "Tap any pin to open the report and join or host a cleanup."),
+        el("li", {}, "Heading somewhere? Turn on area alerts in Settings and you’ll be notified when you enter a cleanup area.")),
+      el("div", { class: "modal-foot" }, el("button", { class: "btn btn-primary", onclick: closeModal }, "Got it"))));
+  });
+
+  $("#mapCountryFilter").addEventListener("change", renderMapPins);
+
+  const syncAlertsBtn = () => {
+    const b = $("#btnAlerts");
+    if (!b) return;
+    const on = !!DB.settings.alertsOn;
+    b.textContent = (on ? "Alerts: on" : "Alerts: off");
+    b.style.color = on ? "var(--mint)" : "var(--txt)";
+  };
+  $("#btnAlerts").addEventListener("click", async () => {
+    if (DB.settings.alertsOn) {
+      DB.settings.alertsOn = false; dbSave(); syncAlertsBtn();
+      toast("Area alerts off", "You won’t be notified about cleanups near you.", "warn");
+    } else {
+      await requestAlerts();
+      syncAlertsBtn();
+    }
+  });
+  syncAlertsBtn();
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && MapView.pickMode) { MapView.setPickMode(false); go("report"); }
+  });
+
+  const hasMQ = typeof window.matchMedia === "function";
+  if (hasMQ && window.matchMedia("(max-width: 880px)").matches) {
+    const mc = $("#mapCount") && $("#mapCount").closest(".map-card");
+    if (mc) mc.style.display = "none";
+  }
+}
+
+/* =========================================================
+   BOOT
+   ========================================================= */
+function fillBrand() {
+  const splash = $("#splash");
+  if (splash) { splash.innerHTML = splashInnerHTML(); }
+  const authLogo = $("#authLogo"); if (authLogo) authLogo.innerHTML = logoHTML({ tag: true });
+  const navLogo = $("#navLogo"); if (navLogo) navLogo.innerHTML = logoHTML();
+}
+async function boot() {
+  fillBrand();
+  dbLoad();
+  fillCountrySelects();
+  bindEvents();
+
+  await loadRuntimeConfig();
+  await Store.init();
+
+  if (Store.mode === "local") {
+    dropDemoData();
+    if (restoreSession()) ME = DB.users[sessionKey()] || null;
+    else ME = null;
+  }
+
+  registerServiceWorker();
+  const params = new URLSearchParams(location.search);
+  const deepAction = params.get("action");
+  const inviteToken = params.get("invite");
+
+  if (ME) {
+    startSession();
+    if (deepAction === "report") go("report");
+    else if (deepAction === "map") go("map");
+    if (inviteToken && Store.mode === "shared") await showInvite(inviteToken);
+    renderAll();
+  } else {
+    if (inviteToken && Store.mode === "shared") pendingInviteToken = inviteToken;
+    showAuth("signup");
+  }
+
+  setTimeout(hideSplash, 700);
+  setTimeout(hideSplash, 2200); // safety
+}
+document.addEventListener("DOMContentLoaded", boot);
+</script>
+</body>
+</html>

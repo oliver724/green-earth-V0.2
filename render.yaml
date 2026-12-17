@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: green-earth-api
+    runtime: node
+    plan: starter
+    rootDir: self-host
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    disk:
+      name: green-earth-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATA_FILE
+        value: /var/data/data.json

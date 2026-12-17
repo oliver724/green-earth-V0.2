@@ -1,0 +1,11 @@
+{
+  "name": "green-earth",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Green Earth — report pollution, host cleanups, verify the fix.",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "dev": "npx serve .",
+    "check": "node --check \"self-host/server.js\""
+  }
+}

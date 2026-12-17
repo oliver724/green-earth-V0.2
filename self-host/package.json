@@ -1,0 +1,9 @@
+{
+  "name": "green-earth-selfhost",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Optional: run the same API on any Node host with a disk (VPS, Render with a volume, Fly.io).",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

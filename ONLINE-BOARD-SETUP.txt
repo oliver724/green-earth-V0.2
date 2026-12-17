@@ -1,0 +1,21 @@
+Green Earth website and shared accounts
+
+The simplest setup is to run the website and its shared server together on
+Render. GitHub stores the project files; Render runs the live website.
+
+1. Put this project in a GitHub repository. Keep render.yaml at the top level.
+2. In Render, choose New > Blueprint and connect that GitHub repository.
+3. Review and create the green-earth-api service.
+4. When deployment finishes, open the URL Render gives you. That is your
+   website. Create an account and reports will be shared with other devices.
+
+No config.js edits are needed: the website finds its API automatically because
+both are served from the same Render address.
+
+The blueprint uses a persistent disk so accounts and reports survive restarts.
+Render may charge for the service and disk; check its current pricing before
+approving. The GitHub Pages copy can still be used as a local-only preview, but
+use the Render website for shared accounts and reports.
+
+Do not put passwords, database files, or private credentials in config.js.
+Supabase settings are not used by this setup.

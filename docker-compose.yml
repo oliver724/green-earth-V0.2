@@ -1,0 +1,13 @@
+services:
+  green-earth:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      DATA_FILE: /data/board.json
+    volumes:
+      - board:/data          # the whole community board lives here
+    restart: unless-stopped
+volumes:
+  board:
